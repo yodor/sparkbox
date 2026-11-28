@@ -240,6 +240,7 @@ return array(
     'The passwords do not match' => 'Паролите не съвпадат',
     'The test mail was sent to %s' => 'Тестовото писмо беше изпратено до %s',
     'The title and the description search engines show for this page - empty: the name and the text of the page' => 'Заглавието и описанието, които търсачките показват за тази страница - празни: името и текстът на страницата',
+    'The word \'%s\' mixes Latin and Cyrillic letters' => 'Думата \'%s\' смесва латински и кирилски букви',
     'This activation code does not match the email address.' => 'Този код за активиране не съответства на имейл адреса.',
     'This email is sent in relation to your forgot password request at' => 'Този имейл е изпратен във връзка с Вашата заявка за забравена парола на',
     'This input collection have errors' => 'Има грешки в попълнените данни',

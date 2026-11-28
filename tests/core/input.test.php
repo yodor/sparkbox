@@ -27,3 +27,26 @@ test("Component::setText escapes, setContents keeps HTML", function () {
     $cmp->setContents("<b>bold</b>");
     assertSame("<b>bold</b>", $cmp->getContents());
 });
+
+test("SingleScriptValidator: a word mixing Latin and Cyrillic letters is refused, the word named", function () {
+    include_once("input/DataInputFactory.php");
+    include_once("input/validators/SingleScriptValidator.php");
+    $check = function (string $value) : string {
+        $input = DataInputFactory::Create(InputType::TEXT, "name", "Name", 0);
+        $input->setValidator(new SingleScriptValidator());
+        $input->setValue($value);
+        $input->validate();
+        return $input->haveError() ? $input->getError() : "";
+    };
+    foreach (array("Скутери", "LED-лампа", "iPhone 15 Про", "Книга за C++", "Viki Lux AC/DC") as $fine) {
+        assertSame("", $check($fine), $fine);
+    }
+    assertTrue(str_contains($check("Ckутeри"), "'Ckутeри'"), "a mixed word");
+    assertTrue(str_contains($check("Апарат WSЕ 250"), "'WSЕ'"), "the Cyrillic Е in a Latin word");
+    //required: the empty value first
+    $required = DataInputFactory::Create(InputType::TEXT, "name", "Name", 1);
+    $required->setValidator(new SingleScriptValidator());
+    $required->setValue("");
+    $required->validate();
+    assertTrue($required->haveError(), "a required name");
+});
