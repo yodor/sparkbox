@@ -410,11 +410,11 @@ final class Spark {
         //
         Spark::Set(Config::TITLE_PATH_SEPARATOR, " :: ");
 
-        Spark::Set(Config::IMAGE_UPLOAD_DEFAULT_WIDTH, 1280);
-        Spark::Set(Config::IMAGE_UPLOAD_DEFAULT_HEIGHT, 720);
-        Spark::Set(Config::IMAGE_UPLOAD_DOWNSCALE, TRUE);
+        Spark::Set(Config::IMAGE_UPLOAD_DEFAULT_WIDTH, 1920);
+        Spark::Set(Config::IMAGE_UPLOAD_DEFAULT_HEIGHT, 1080);
+        Spark::Set(Config::IMAGE_UPLOAD_DOWNSCALE, FALSE);
         Spark::Set(Config::IMAGE_UPLOAD_UPSCALE, FALSE);
-        Spark::Set(Config::IMAGE_UPLOAD_STORE_QUALITY, 80);
+        Spark::Set(Config::IMAGE_UPLOAD_STORE_QUALITY, 100);
 
         include_once("storage/WatermarkPosition.php");
         include_once("utils/ImageType.php");
