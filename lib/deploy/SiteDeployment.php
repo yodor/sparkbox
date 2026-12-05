@@ -741,25 +741,9 @@ class SiteDeployment
      */
     protected function database() : void
     {
-        set_include_path($this->sparkboxPath . "/lib" . PATH_SEPARATOR . get_include_path());
-        include_once("config.php");
-        include_once("spark.php");
-        include_once("debug.php");
-        include_once("dbdriver/DBManager.php");
-        include_once("dbdriver/PDODriver.php");
-        include_once("auth/PasswordHash.php");
-        include_once("beans/AdminUsersBean.php");
-
-        Spark::Set(Config::PASSWORD_TYPE, PASSWORD_BCRYPT);
-        Spark::SetObject(Config::PASSWORD_OPTIONS, array("cost" => 12));
-        include($this->folder . "/config/dbconfig.php");
-
-        try {
-            DBManager::Driver();
-        }
-        catch (Exception $e) {
-            $this->warn("no connection (" . $e->getMessage() . ") - create the database '$this->dbName' (user '$this->dbName') "
-                . "in the hosting panel, then run this again in a new folder, or add the administrator in Settings > Admins");
+        if (!$this->connect()) {
+            $this->warn("create the database '$this->dbName' (user '$this->dbName') in the hosting panel, then run this again"
+                . " in a new folder, or add the administrator in Settings > Admins");
             return;
         }
         $this->say("  connected");
@@ -788,6 +772,170 @@ class SiteDeployment
     }
 
     /**
+     * Connect with config/dbconfig.php of the site - false (warned) without a connection
+     */
+    protected function connect() : bool
+    {
+        set_include_path($this->sparkboxPath . "/lib" . PATH_SEPARATOR . get_include_path());
+        include_once("config.php");
+        include_once("spark.php");
+        include_once("debug.php");
+        include_once("dbdriver/DBManager.php");
+        include_once("dbdriver/PDODriver.php");
+        include_once("auth/PasswordHash.php");
+        include_once("beans/AdminUsersBean.php");
+        include_once("iterators/SelectQuery.php");
+        include_once("sql/RawSQLSelect.php");
+
+        Spark::Set(Config::PASSWORD_TYPE, PASSWORD_BCRYPT);
+        Spark::SetObject(Config::PASSWORD_OPTIONS, array("cost" => 12));
+        if (!is_file($this->folder . "/config/dbconfig.php")) {
+            $this->warn("no config/dbconfig.php");
+            return false;
+        }
+        include_once($this->folder . "/config/dbconfig.php");
+
+        try {
+            DBManager::Driver();
+        }
+        catch (Exception $e) {
+            $this->warn("no connection (" . $e->getMessage() . ")");
+            return false;
+        }
+        return true;
+    }
+
+    //the tables of the features ----------------------------------------------------------------------------------
+
+    /**
+     * The folders of the features of the layers (each feature a folder with its feature.php) - the store adds its own
+     * @return array<string>
+     */
+    protected function featureFolders() : array
+    {
+        return array();
+    }
+
+    /**
+     * The features of the layers: id => Feature (read from their feature.php - data only)
+     * @return array<string, Feature>
+     */
+    protected function layerFeatures() : array
+    {
+        include_once("features/Feature.php");
+        $features = array();
+        foreach ($this->featureFolders() as $folder) {
+            foreach (glob($folder . "/*/feature.php") as $file) {
+                $feature = (function (string $file) { return include($file); })($file);
+                if ($feature instanceof Feature) $features[$feature->id] = $feature;
+            }
+        }
+        return $features;
+    }
+
+    /**
+     * The features the site enables (the manifest; a new site from the options: its --features)
+     * @return array<string>
+     */
+    protected function enabledFeatures() : array
+    {
+        return array();
+    }
+
+    /**
+     * The beans of the features that are off: class => the feature - their tables are not created (a bean shared with
+     * an enabled feature is created)
+     * @return array<string, string>
+     */
+    protected function featureOffBeans() : array
+    {
+        $enabled = $this->enabledFeatures();
+        $off = array();
+        $on = array();
+        foreach ($this->layerFeatures() as $id => $feature) {
+            foreach ($feature->beans as $bean) {
+                if (in_array($id, $enabled, true)) $on[$bean] = true;
+                else $off[$bean] = $id;
+            }
+        }
+        return array_diff_key($off, $on);
+    }
+
+    /**
+     * The table of a bean from its create string (the bean file) - "" when it has none
+     */
+    protected static function BeanTable(string $include) : string
+    {
+        $file = stream_resolve_include_path($include);
+        if ($file === false) return "";
+        return preg_match("/CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?/i", (string)file_get_contents($file), $m) ? $m[1] : "";
+    }
+
+    /**
+     * --update: the tables of the enabled features that are missing - a feature enabled later (the manifest) gets
+     * its tables; a dry run names them
+     */
+    protected function updateFeatureTables(?SiteManifest $manifest) : void
+    {
+        $this->say("\n5. the tables of the features");
+        if (is_null($manifest)) {
+            $this->say("  no manifest - the features are not known");
+            return;
+        }
+        $beans = array();
+        foreach ($this->layerFeatures() as $id => $feature) {
+            if (!in_array($id, $manifest->features, true)) continue;
+            foreach ($feature->beans as $bean) $beans[$bean] = $id;
+        }
+        if (count($beans) === 0) {
+            $this->say("  the enabled features own no tables");
+            return;
+        }
+        if (!$this->connect()) return;
+
+        $includes = $this->beanIncludes();
+        $missing = array();
+        foreach ($beans as $bean => $id) {
+            $table = isset($includes[$bean]) ? static::BeanTable($includes[$bean]) : "";
+            if ($table === "") {
+                $this->warn("$bean ($id): no create string found");
+                continue;
+            }
+            $query = new SelectQuery(new RawSQLSelect("SHOW TABLES LIKE '$table'"));
+            $query->exec();
+            $exists = ($query->next() !== null);
+            $query->free();
+            if (!$exists) $missing[$bean] = "$table ($id)";
+        }
+        if (count($missing) === 0) {
+            $this->say("  every table of the enabled features is there");
+            return;
+        }
+        $this->say("  missing: " . implode(", ", $missing));
+        $this->changes += count($missing);
+        if (!$this->write) return;
+        Spark::Set(Config::DEFAULT_LOCALE, $manifest->locale);
+        foreach (array_keys($missing) as $bean) {
+            include_once($includes[$bean]);
+            new $bean();
+            $this->say("  created: " . $missing[$bean]);
+        }
+    }
+
+    /**
+     * The beans of the layers: class => include (a later layer replaces a bean of the same name)
+     * @return array<string, string>
+     */
+    protected function beanIncludes() : array
+    {
+        $beans = array();
+        foreach ($this->beanFolders() as $folder => $prefix) {
+            foreach (glob($folder . "/*.php") as $file) $beans[basename($file, ".php")] = $prefix . basename($file);
+        }
+        return $beans;
+    }
+
+    /**
      * The folders of the beans of the layers: folder => include prefix ("beans/") - the store adds its own
      * @return array<string, string>
      */
@@ -806,10 +954,10 @@ class SiteDeployment
         Spark::Set(Config::DEFAULT_LOCALE, $this->locale);
 
         //one file per bean class - a later layer replaces a bean of the same name (the store FAQItemsBean)
-        $beans = array();
-        foreach ($this->beanFolders() as $folder => $prefix) {
-            foreach (glob($folder . "/*.php") as $file) $beans[basename($file, ".php")] = $prefix . basename($file);
-        }
+        $beans = $this->beanIncludes();
+        //the tables of the features that are off are not created (Feature::$beans)
+        $off = array_intersect_key($this->featureOffBeans(), $beans);
+        $beans = array_diff_key($beans, $off);
 
         //a view needs the tables it reads - the failed ones again while that creates more
         $created = 0;
@@ -836,6 +984,11 @@ class SiteDeployment
             }
         } while (count($failed) > 0 && $created > $before && $failed !== $retry);
         $this->say("  the tables of $created beans");
+        if (count($off) > 0) {
+            $byFeature = array();
+            foreach ($off as $bean => $feature) $byFeature[$feature][] = $bean;
+            foreach ($byFeature as $feature => $list) $this->say("  not created - the feature '$feature' is off: " . implode(", ", $list));
+        }
         foreach ($failed as $item) $this->warn("not created: $item");
     }
 
@@ -913,6 +1066,7 @@ class SiteDeployment
         if (!is_null($manifest)) $this->manifestRoutes = $manifest->routes;
         $routes = $this->updateRoutes();
         $this->updateLinks($routes);
+        $this->updateFeatureTables($manifest);
 
         $this->say("\n" . (($this->changes === 0) ? "Nothing to change." : ($this->write ? "$this->changes change(s) made." : "$this->changes change(s) to make - run again with --write.")));
         if ($this->warnings > 0) $this->say("$this->warnings warning(s) above.");

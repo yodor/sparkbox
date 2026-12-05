@@ -129,3 +129,10 @@ test("features: admin - the pages of an enabled feature, not those of a feature 
     assertSame(404, $status, "foff");
     assertTrue(!str_contains($body, "Off Admin") && !str_contains($body, "Site Off Admin"), "neither copy");
 });
+
+test("a feature names the tables it owns (beans) - the deploy creates them only while it is on", function () {
+    include_once("features/Feature.php");
+    $feature = new Feature(id: "orders_demo", beans: array("OrdersBean", "OrderItemsBean"));
+    assertSame(array("OrdersBean", "OrderItemsBean"), $feature->beans);
+    assertSame(array(), (new Feature(id: "plain"))->beans, "none by default");
+});

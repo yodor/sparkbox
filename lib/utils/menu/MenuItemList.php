@@ -272,6 +272,23 @@ class MenuItemList extends SparkList
         return array_reverse($result);
     }
 
+    /**
+     * The SEO title and description of the selected path (Content > Menu, the SEO group of an item): the deepest
+     * selected item that has one wins, each on its own - [title, description], "" for none
+     * @return array{0: string, 1: string}
+     */
+    public function seoTitleDescription() : array
+    {
+        $title = "";
+        $description = "";
+        foreach ($this->getSelectedPath() as $item) {
+            if (!($item instanceof MenuItem)) continue;
+            if (trim($item->getSeoTitle()) !== "") $title = trim($item->getSeoTitle());
+            if (trim($item->getSeoDescription()) !== "") $description = trim($item->getSeoDescription());
+        }
+        return array($title, $description);
+    }
+
     public function deselect() : void
     {
         $selected = $this->getSelected();

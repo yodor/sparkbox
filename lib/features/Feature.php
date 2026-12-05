@@ -12,6 +12,7 @@
  *       requires: array(),                        //the features enabled before it
  *       routes: array("checkout", "account"),     //its modules - routed by the folder of their name
  *       admin: array("orders", "clients"),        //the admin paths it owns - not found while it is off
+ *       beans: array("OrdersBean", ...),          //the tables it owns: the deploy creates them only while it is on
  *   );
  */
 class Feature
@@ -25,6 +26,9 @@ class Feature
      * @param array<string> $requires
      * @param array<string|int, string> $routes the module names (folder = name) or folder => module name
      * @param array<string> $admin
+     * @param array<string> $beans the bean classes of the tables only this feature uses (in its layer's beans/) -
+     *                             tools/deploy.php creates them when the feature is enabled; a bean still creates its
+     *                             table on its first use, so code of the layer that reaches one stays safe
      */
     public function __construct(
         public readonly string $id,
@@ -33,6 +37,7 @@ class Feature
         public readonly array $requires = array(),
         public readonly array $routes = array(),
         public readonly array $admin = array(),
+        public readonly array $beans = array(),
     ) {
         if (!preg_match("/^[a-z][a-z0-9_]*$/", $id)) throw new Exception("Feature id: lowercase letters, digits and '_' - '$id'");
     }

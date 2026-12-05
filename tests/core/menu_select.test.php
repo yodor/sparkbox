@@ -84,3 +84,18 @@ test("menu: links to other hosts, '#' and javascript: do not match; this host do
     assertSame(null, MenuItemList::LinkParts("mailto:a@b.c"));
     assertSame(array(array("products"), array()), MenuItemList::LinkParts("https://shop.example/products/"));
 });
+
+test("the SEO of the selected path: the deepest item with a value wins, title and description each on its own", function () {
+    $menu = menuSelectMenu();
+    assertSame(array("", ""), $menu->seoTitleDescription(), "nothing selected");
+    $books = null;
+    $menu->forEachItem(function (MenuItem $item) use (&$books) { if ($item->getName() === "Books") $books = $item; });
+    $books->setSeoTitle("Books - SEO");
+    $books->setSeoDescription("All the books");
+    menuSelected($menu, "/products/category/115/romani/");
+    assertSame(array("Books - SEO", "All the books"), $menu->seoTitleDescription(), "from the parent");
+    $novels = null;
+    $menu->forEachItem(function (MenuItem $item) use (&$novels) { if ($item->getName() === "Novels") $novels = $item; });
+    $novels->setSeoTitle("Novels - SEO");
+    assertSame(array("Novels - SEO", "All the books"), $menu->seoTitleDescription(), "the deepest title, the parent's description");
+});

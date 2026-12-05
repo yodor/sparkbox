@@ -70,6 +70,9 @@ php sparkstore/tools/deploy.php --adopt --write --force --folder=<site root>   #
 An existing site without a manifest gets one with `--adopt --write`; its first `--update --write` gathers the lines
 into the blocks (their comments go with them; secrets and computed values stay where they are).
 
+The tables of a feature (`beans:` in its `feature.php` - the shop: orders, clients' addresses, couriers ...) are
+created only when the site enables it; enabling it later in the manifest and `--update --write` creates them.
+
 **An existing site** - the SparkBox part again (the `.htaccess` block, the front controller, `config/routes.php`
 from the module links, the links): `php tools/deploy.php --update --folder=<site root>` is a dry run, `--write`
 applies it, `--remove-links` removes the module links the routes answer. The site's own `.htaccess` lines stay;
@@ -125,6 +128,27 @@ Pages and components
   with paging and sorting (`Paginator`). **One** item renderer (`DataIteratorItem`) instance renders
   every row: everything row specific must be set in `setData($row)`.
 - Components can be cached as HTML (`setCacheable(true)`, `PAGE_CACHE_ENABLED`).
+
+
+The page head: title, description, search engines
+-------------------------------------------------
+
+![Anatomy of the page head](docs/anatomy-of-the-page-head.svg)
+
+The first value that is set wins:
+
+- **`<title>`** - the content (the path file's `$config->title`, else the content's `getContentTitle()`, or
+  `$this->config->title` / `setTitle()` in its code: a product's SEO title, a category's SEO title ...) → the SEO
+  title of the selected menu item (Content > Menu) → the store frame: the names of the selected menu path → the
+  content's `fallbackTitle()` → `Config::SITE_TITLE`. A content that leaves the title to the menu returns `""` from
+  `getContentTitle()` (the store home, the product lists).
+- **`<meta name="description">`** - the content (`setMetaDescription()`) → the SEO description of the selected menu
+  item → Settings > SEO; written as plain text of at most 160 characters (`Spark::MetaDescription`).
+- The `<h1>` shows the names; the SEO titles go only to `<title>`. SEO inputs: `SEOInputGroup::AddTo($form)`, read
+  back with `SEOData::Title()` / `SEOData::Description()`.
+- Also in the head: `robots` (the store: index, follow; noindex for not found, search, preview), the canonical
+  address (`addCanonicalParameter()`, `Module::RedirectCanonical()`), Open Graph (the store frame, products, pages),
+  JSON-LD (`LinkedData`: Organization, Product, CollectionPage, NewsArticle, FAQPage).
 
 
 Forms
