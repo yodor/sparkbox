@@ -197,3 +197,69 @@ test("manifest: a new core site from a manifest, --check, a change by hand found
     assertTrue($code !== 0 && str_contains($output, "unknown settings in the manifest: NO_SUCH_SETTING"), $output);
     assertTrue(!file_exists("$base/four") && !file_exists("$base/three"), "a refused manifest leaves no folder");
 });
+
+test("manifest seed: the format is checked - pages, menu, categories, config", function () {
+    $base = array("version" => 1, "face" => "core", "title" => "T", "locale" => "en-us");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("products" => array()))), "pages, menu, categories, config");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("pages" => array(array("title" => "A"))))), "a file or a content");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("pages" => array(array("title" => "A", "file" => "../x.html"))))), "next to the manifest");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("menu" => array(array("title" => "A"))))), "a title and a link");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("config" => array("seo" => array("x" => array()))))), "a single value");
+    assertSame(array(array("Книги", array()), array("Романи", array("Книги")), array("Поезия", array("Книги")), array("Подаръци", array())),
+        SiteManifest::CategoryList(array("Книги" => array("Романи", "Поезия"), "Подаръци")));
+});
+
+test("manifest seed: --seed writes pages, menu (page: links), config once - a second run keeps what is there", function () {
+    $config = TestConfig();
+    $tag = "seed" . bin2hex(random_bytes(4));
+    $root = manifestSite(array(
+        "config/dbconfig.php" => "<?php\n\$prop = new DBConfig();\n\$prop->driverClass = \"PDO\";\n"
+            . "\$prop->database = " . var_export($config["db_name"], true) . ";\n\$prop->user = " . var_export($config["db_user"], true) . ";\n"
+            . "\$prop->pass = " . var_export($config["db_pass"], true) . ";\n\$prop->host = " . var_export($config["db_host"], true) . ";\n"
+            . "\$prop->port = " . var_export((string)$config["db_port"], true) . ";\nDBManager::Add(\$prop);\n",
+        "config/seed/about.html" => "<p>One</p><p>Two</p>",
+    ));
+    $manifest = new SiteManifest();
+    $manifest->title = "Seed Site";
+    $manifest->seed = array(
+        "pages" => array(array("title" => "About $tag", "file" => "seed/about.html", "keywords" => $tag),
+                         array("title" => "Terms $tag", "content" => "<p>Terms</p>", "keywords" => "$tag;terms")),
+        "menu" => array(array("title" => "Home", "link" => "/$tag/", "seo_title" => "Home of $tag", "items" => array(
+                            array("title" => "About", "link" => "page:About $tag")))),
+        "config" => array($tag => array("phone" => "0888 000 000")),
+    );
+    file_put_contents("$root/" . SiteManifest::FILE, $manifest->toPHP("the test"));
+
+    $tool = PHP_BINARY . " " . escapeshellarg(dirname(__DIR__, 2) . "/tools/deploy.php");
+    $pdo = TestPDO();
+    $homeID = 0;
+    try {
+        exec("$tool --seed --folder=" . escapeshellarg($root) . " 2>&1", $output, $code);
+        assertSame(0, $code, implode("\n", $output));
+        $text = implode("\n", $output);
+        foreach (array("pages: 2 added", "menu items: 2 added", "config values: 1 added") as $line) assertTrue(str_contains($text, $line), $text);
+
+        $about = $pdo->query("SELECT dpID, content, visible FROM dynamic_pages WHERE item_title = 'About $tag'")->fetch(PDO::FETCH_ASSOC);
+        assertSame("<p>One</p><p>Two</p>", $about["content"]);
+        assertSame(1, (int)$about["visible"]);
+        $home = $pdo->query("SELECT menuID, seo_title FROM menu_items WHERE link = '/$tag/'")->fetch(PDO::FETCH_ASSOC);
+        assertSame("Home of $tag", $home["seo_title"]);
+        $homeID = (int)$home["menuID"];
+        $child = $pdo->query("SELECT link FROM menu_items WHERE parentID = " . (int)$home["menuID"])->fetchColumn();
+        assertTrue(str_starts_with((string)$child, "/pages/" . (int)$about["dpID"] . "/"), "the page: link - $child");
+        assertSame("0888 000 000", $pdo->query("SELECT config_val FROM config WHERE section = '$tag' AND config_key = 'phone'")->fetchColumn());
+
+        //edited in the admin, then seeded again: kept
+        $pdo->exec("UPDATE dynamic_pages SET content = '<p>Edited</p>' WHERE dpID = " . (int)$about["dpID"]);
+        $output = array();
+        exec("$tool --seed --folder=" . escapeshellarg($root) . " 2>&1", $output, $code);
+        assertTrue(str_contains(implode("\n", $output), "pages: 0 added, 2 there already (kept)"), implode("\n", $output));
+        assertSame("<p>Edited</p>", $pdo->query("SELECT content FROM dynamic_pages WHERE dpID = " . (int)$about["dpID"])->fetchColumn());
+        assertSame(2, (int)$pdo->query("SELECT COUNT(*) FROM menu_items WHERE link = '/$tag/' OR parentID = " . (int)$home["menuID"])->fetchColumn());
+    }
+    finally {
+        $pdo->exec("DELETE FROM dynamic_pages WHERE keywords LIKE '%$tag%'");
+        $pdo->exec("DELETE FROM menu_items WHERE link = '/$tag/'" . (($homeID > 0) ? " OR parentID = $homeID" : ""));
+        $pdo->exec("DELETE FROM config WHERE section = '$tag'");
+    }
+});

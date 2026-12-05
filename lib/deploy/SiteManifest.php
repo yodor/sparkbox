@@ -16,7 +16,12 @@
  *       "catalog"  => array("disabled" => array("brands", "variants")),   //a store face: CatalogParts::Disable()
  *       "routes"   => array("news", "faq"),         //Module::AddRoute() - config/routes.php
  *       "settings" => array("DEFAULT_SERVICE_EMAIL" => "info@bookshopbg.com", "StoreConfig::ORDER_EMAIL" => "..."),
- *       "seed"     => array(),                      //the content of a new site
+ *       "seed"     => array(                        //the content of a new site (written once - keyed, never replaced)
+ *           "pages"      => array(array("title" => "Общи условия", "file" => "seed/terms.html", "keywords" => "terms;footer_page")),
+ *           "menu"       => array(array("title" => "Начало", "link" => "/", "seo_title" => "...", "items" => array(...))),
+ *           "categories" => array("Книги" => array("Романи", "Поезия"), "Подаръци"),      //the store face
+ *           "config"     => array("seo" => array("meta_description" => "..."), "store_config" => array(...)),
+ *       ),
  *   );
  *
  * The settings are the Spark::Set() lines of config/settings.php (Config::NAME) and of config/store.php
@@ -106,6 +111,71 @@ class SiteManifest
             SiteManifest::CheckSettingName((string)$name);
             if (!is_scalar($value) && !is_null($value)) throw new Exception("manifest setting '$name': a single value");
         }
+        $this->checkSeed();
+    }
+
+    /**
+     * The seed: pages (title + file or content, keywords), menu (title, link, seo_title, seo_description, items),
+     * categories (a tree of names), config (section => key => value)
+     * @throws Exception
+     */
+    protected function checkSeed() : void
+    {
+        $unknown = array_diff(array_keys($this->seed), array("pages", "menu", "categories", "config"));
+        if (count($unknown) > 0) throw new Exception("manifest 'seed': pages, menu, categories, config - not " . implode(", ", $unknown));
+        foreach ($this->seed["pages"] ?? array() as $page) {
+            if (!is_array($page) || trim((string)($page["title"] ?? "")) === "") throw new Exception("manifest seed 'pages': each a title");
+            if (isset($page["file"])) SiteManifest::CheckSeedFile((string)$page["file"]);
+            else if (!isset($page["content"])) throw new Exception("manifest seed page '{$page["title"]}': a file or a content");
+        }
+        $checkMenu = function (array $items) use (&$checkMenu) : void {
+            foreach ($items as $item) {
+                if (!is_array($item) || trim((string)($item["title"] ?? "")) === "" || !isset($item["link"])) {
+                    throw new Exception("manifest seed 'menu': each a title and a link");
+                }
+                if (mb_strlen((string)$item["title"]) > 50) throw new Exception("manifest seed menu '{$item["title"]}': at most 50 characters");
+                $checkMenu($item["items"] ?? array());
+            }
+        };
+        $checkMenu($this->seed["menu"] ?? array());
+        foreach (SiteManifest::CategoryList($this->seed["categories"] ?? array()) as [$name]) {
+            if (trim($name) === "" || mb_strlen($name) > 50) throw new Exception("manifest seed category '$name': a name of 1 to 50 characters");
+        }
+        foreach ($this->seed["config"] ?? array() as $section => $values) {
+            if (!is_array($values)) throw new Exception("manifest seed 'config': section => array(key => value)");
+            foreach ($values as $key => $value) {
+                if (!is_scalar($value)) throw new Exception("manifest seed config '$section.$key': a single value");
+            }
+        }
+    }
+
+    /**
+     * A seed file: a path relative to the manifest, no '..'
+     * @throws Exception
+     */
+    public static function CheckSeedFile(string $file) : void
+    {
+        if (!preg_match("#^[A-Za-z0-9_][A-Za-z0-9_./-]*$#", $file) || str_contains($file, "..")) {
+            throw new Exception("manifest seed file '$file': a path next to the manifest (seed/terms.html)");
+        }
+    }
+
+    /**
+     * The categories of the seed in tree order: array(name, parent name path) - "Книги" => array("Романи"), "Подаръци"
+     * @return array<array{0: string, 1: array<string>}>
+     */
+    public static function CategoryList(array $tree, array $parents = array()) : array
+    {
+        $result = array();
+        foreach ($tree as $key => $value) {
+            $name = is_int($key) ? (string)$value : (string)$key;
+            if (is_int($key) && is_array($value)) throw new Exception("manifest seed 'categories': a name => its sub categories");
+            $result[] = array($name, $parents);
+            if (!is_int($key) && is_array($value)) {
+                foreach (SiteManifest::CategoryList($value, array_merge($parents, array($name))) as $child) $result[] = $child;
+            }
+        }
+        return $result;
     }
 
     /**

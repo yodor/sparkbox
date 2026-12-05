@@ -70,6 +70,15 @@ php sparkstore/tools/deploy.php --adopt --write --force --folder=<site root>   #
 An existing site without a manifest gets one with `--adopt --write`; its first `--update --write` gathers the lines
 into the blocks (their comments go with them; secrets and computed values stay where they are).
 
+**The seed** - the content a new site opens with, written once after its tables and the root administrator
+(`--seed` adds what a later manifest brings): `pages` (a title, its text from a file next to the manifest -
+`seed/terms.html`, copied to `config/seed/` - or `content`, `keywords` such as `terms;footer_page`), `menu`
+(title, link, `seo_title`, `seo_description`, `items`; a link `page:<title>` or, on a store, `category:<name>/<sub>`
+is the address of the seeded page / category), `categories` (a store: a tree of names), `config` (section => key =>
+value - `seo` `meta_description`, `store_config` `phone_text` ...). Each item once - a page by its title, a menu
+item by its link under its parent, a category by its name under its parent, a value by its key: what is there
+(also edited in the admin) is never replaced.
+
 The tables of a feature (`beans:` in its `feature.php` - the shop: orders, clients' addresses, couriers ...) are
 created only when the site enables it; enabling it later in the manifest and `--update --write` creates them.
 

@@ -57,6 +57,8 @@ class SiteDeployment
     public bool $adopt = false;
     //check: compare the files of the site with its manifest
     public bool $check = false;
+    //seed: the content of the manifest's seed into an existing site (what is there stays)
+    public bool $seed = false;
     //a new site from this manifest file
     public string $manifestFile = "";
     protected ?SiteManifest $manifest = null;
@@ -93,6 +95,8 @@ class SiteDeployment
             . "      the SparkBox part of an existing site root again - a dry run without --write\n"
             . "  php $tool --manifest=<file> --folder=<empty folder> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
             . "      a new site from a manifest (title, locale, features, routes, settings ...) - kept as " . SiteManifest::FILE . "\n"
+            . "  php $tool --seed --folder=<site root>\n"
+            . "      the content of the manifest's seed (pages, menu, categories, config) - what is there already stays\n"
             . "  php $tool --check --folder=<site root>\n"
             . "      where the files of the site and its " . SiteManifest::FILE . " disagree - nothing is changed\n"
             . "  php $tool --adopt --folder=<site root> [--write] [--force]\n"
@@ -114,15 +118,23 @@ class SiteDeployment
             $this->argument($name, $value);
         }
         if ($this->folder === "") throw new Exception("--folder is required");
-        if ((int)$this->update + (int)$this->adopt + (int)$this->check > 1) throw new Exception("one of --update, --adopt, --check");
+        if ((int)$this->update + (int)$this->adopt + (int)$this->check + (int)$this->seed > 1) throw new Exception("one of --update, --adopt, --check, --seed");
         if ($this->manifestFile !== "") {
-            if ($this->update || $this->adopt || $this->check) throw new Exception("--manifest is for a new site - --update and --check read the site's own " . SiteManifest::FILE);
+            if ($this->update || $this->adopt || $this->check || $this->seed) throw new Exception("--manifest is for a new site - --update and --check read the site's own " . SiteManifest::FILE);
             if (count($this->described) > 0) throw new Exception("--" . implode(", --", $this->described) . ": in the manifest, not on the command line");
             $this->manifest = SiteManifest::Load($this->manifestFile);
             $this->title = $this->manifest->title;
         }
-        if (!$this->update && !$this->adopt && !$this->check && trim($this->title) === "") throw new Exception("--title is required");
+        if ($this->creating() && trim($this->title) === "") throw new Exception("--title is required");
         if ($this->adminEmail !== "" && $this->dbName === "") throw new Exception("--admin needs --db (the administrators are in the database)");
+    }
+
+    /**
+     * A new site (not --update, --adopt, --check or --seed of an existing one)
+     */
+    protected function creating() : bool
+    {
+        return !$this->update && !$this->adopt && !$this->check && !$this->seed;
     }
 
     /**
@@ -168,6 +180,7 @@ class SiteDeployment
             case "force": $this->force = true; break;
             case "adopt": $this->adopt = true; break;
             case "check": $this->check = true; break;
+            case "seed": $this->seed = true; break;
             case "manifest": $this->manifestFile = (string)$value; break;
             default: throw new Exception("Unknown argument: --$name");
         }
@@ -182,6 +195,7 @@ class SiteDeployment
         try {
             if ($this->adopt) return $this->adoptSite();
             if ($this->check) return $this->checkSite();
+            if ($this->seed) return $this->seedSite();
             return $this->update ? $this->updateSite() : $this->createSite();
         }
         catch (Exception $e) {
@@ -249,6 +263,12 @@ class SiteDeployment
         }
         $files["robots.txt"] = $this->robotsText($files["robots.txt"] ?? "", $manifest->host);
         $files[SiteManifest::FILE] = $manifest->toPHP($this->layer() . "/tools/deploy.php");
+        //the seed files next to the kept manifest (config/seed/...) - --seed reads them from there later
+        foreach ($this->seedFiles($manifest) as $file) {
+            $source = dirname((string)realpath($this->manifestFile)) . "/" . $file;
+            if (!is_file($source)) throw new Exception("seed file '$file' not found next to the manifest");
+            $files["config/" . $file] = (string)file_get_contents($source);
+        }
 
         foreach ($files as $file => $content) {
             $this->put($this->folder . "/" . $file, $content);
@@ -260,7 +280,10 @@ class SiteDeployment
 
         if ($this->dbName !== "") {
             $this->say("\nDatabase '$this->dbName'");
-            $this->database();
+            if ($this->database() && count($manifest->seed) > 0) {
+                $this->say("\nSeed");
+                $this->seedContent($manifest, $this->folder . "/config");
+            }
         }
 
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
@@ -739,25 +762,25 @@ class SiteDeployment
     /**
      * Connect with config/dbconfig.php and create the root administrator (--admin)
      */
-    protected function database() : void
+    protected function database() : bool
     {
         if (!$this->connect()) {
             $this->warn("create the database '$this->dbName' (user '$this->dbName') in the hosting panel, then run this again"
                 . " in a new folder, or add the administrator in Settings > Admins");
-            return;
+            return false;
         }
         $this->say("  connected");
 
         $this->createTables();
 
-        if ($this->adminEmail === "") return;
+        if ($this->adminEmail === "") return true;
 
         $admins = new AdminUsersBean();
         $count = $admins->query($admins->key());
         $count->stmt->limit(1);
         if ($count->count() > 0) {
             $this->warn("the database has administrators already - the root administrator is not added");
-            return;
+            return true;
         }
         $hash = new PasswordHash($this->adminPass);
         $admins->insert(array(
@@ -769,6 +792,7 @@ class SiteDeployment
             "fullname" => "Administrator",
         ));
         $this->say("  the root administrator $this->adminEmail (userID 1 - can not be deleted, suspended or limited)");
+        return true;
     }
 
     /**
@@ -803,6 +827,187 @@ class SiteDeployment
             return false;
         }
         return true;
+    }
+
+    //the seed ----------------------------------------------------------------------------------------------------
+
+    /**
+     * The files the seed reads (pages) - relative to the manifest
+     * @return array<string>
+     */
+    protected function seedFiles(SiteManifest $manifest) : array
+    {
+        $files = array();
+        foreach ($manifest->seed["pages"] ?? array() as $page) {
+            if (isset($page["file"])) $files[] = (string)$page["file"];
+        }
+        return array_values(array_unique($files));
+    }
+
+    /**
+     * --seed: the seed of config/manifest.php into the site - what is there already stays
+     * @throws Exception
+     */
+    protected function seedSite() : bool
+    {
+        if (!is_dir($this->folder)) throw new Exception("'$this->folder' is not a folder");
+        $this->folder = (string)realpath($this->folder);
+        $manifest = $this->siteManifest($this->folder);
+        if (is_null($manifest)) throw new Exception("no " . SiteManifest::FILE . " - " . $this->layer() . "/tools/deploy.php --adopt --write writes it from the site");
+        $this->applyManifest($manifest);
+        $this->say("Site: $this->folder - the seed of " . SiteManifest::FILE);
+        if (count($manifest->seed) === 0) {
+            $this->say("  the manifest has no seed");
+            return true;
+        }
+        if (!$this->connect()) return false;
+        $this->seedContent($manifest, $this->folder . "/config");
+        return true;
+    }
+
+    /**
+     * The seed into the database: each item once - a page by its title, a menu item by its link under its parent,
+     * a config value by its section and key; what is there (also edited in the admin) is never replaced
+     * @param SiteManifest $manifest
+     * @param string $baseDir the folder the seed files are relative to
+     * @throws Exception
+     */
+    protected function seedContent(SiteManifest $manifest, string $baseDir) : void
+    {
+        Spark::Set(Config::DEFAULT_LOCALE, $manifest->locale);
+        //the pages and the layer's content first: the menu links to them (page:<title>, category:<names>)
+        $this->seedPages($manifest, $baseDir);
+        $this->seedLayerContent($manifest);
+        $this->seedMenu($manifest);
+        $this->seedConfig($manifest);
+    }
+
+    /**
+     * The content of a layer (the store: the categories) - before the menu
+     */
+    protected function seedLayerContent(SiteManifest $manifest) : void
+    {
+    }
+
+    /**
+     * A menu link of the seed: 'page:<title>' - the address of the seeded page; another layer adds its own
+     * ('category:<names>'); any other link as it is
+     * @throws Exception
+     */
+    protected function seedLink(string $link) : string
+    {
+        if (!str_starts_with($link, "page:")) return $link;
+        include_once("beans/DynamicPagesBean.php");
+        include_once("utils/url/DynamicPageURL.php");
+        $title = trim(substr($link, 5));
+        $pages = new DynamicPagesBean();
+        $row = $pages->getResult("item_title", $title, $pages->key());
+        if (!is_array($row)) throw new Exception("seed menu link '$link': no such page");
+        return DynamicPageURL::Page((int)$row[$pages->key()], $title)->toString();
+    }
+
+    /**
+     * The pages of the seed: a title once
+     * @throws Exception
+     */
+    protected function seedPages(SiteManifest $manifest, string $baseDir) : void
+    {
+        include_once("beans/DynamicPagesBean.php");
+        $pages = new DynamicPagesBean();
+        $added = $present = 0;
+        foreach ($manifest->seed["pages"] ?? array() as $page) {
+            $title = trim((string)$page["title"]);
+            if (is_array($pages->getResult("item_title", $title, $pages->key()))) {
+                $present++;
+                continue;
+            }
+            if (isset($page["file"])) {
+                $file = $baseDir . "/" . $page["file"];
+                if (!is_file($file)) throw new Exception("seed file '{$page["file"]}' not found in $baseDir");
+                $content = (string)file_get_contents($file);
+            }
+            else {
+                $content = (string)$page["content"];
+            }
+            $pages->insert(array("item_title" => $title, "item_date" => date("Y-m-d"), "visible" => 1, "subtitle" => "",
+                                 "content" => $content, "keywords" => (string)($page["keywords"] ?? "")));
+            $added++;
+        }
+        $this->seedSay("pages", $added, $present);
+    }
+
+    /**
+     * The menu of the seed: an item by its link under its parent once (the link as the seed gives it)
+     * @throws Exception
+     */
+    protected function seedMenu(SiteManifest $manifest) : void
+    {
+        include_once("beans/MenuItemsBean.php");
+        $menu = new MenuItemsBean();
+        $added = $present = 0;
+        $seedMenu = function (array $items, int $parentID) use (&$seedMenu, $menu, &$added, &$present) : void {
+            //the items of a level in the order of the seed (a nested set: each one after the ones before)
+            foreach ($items as $item) {
+                $link = $this->seedLink((string)$item["link"]);
+                $menuID = static::SeedFind($menu, array("parentID" => $parentID, "link" => $link));
+                if ($menuID > 0) {
+                    $present++;
+                }
+                else {
+                    $row = array("menu_title" => trim((string)$item["title"]), "link" => $link, "parentID" => $parentID);
+                    foreach (array("seo_title", "seo_description") as $column) {
+                        if (isset($item[$column])) $row[$column] = (string)$item[$column];
+                    }
+                    $menuID = $menu->insert($row);
+                    $added++;
+                }
+                $seedMenu($item["items"] ?? array(), $menuID);
+            }
+        };
+        $seedMenu($manifest->seed["menu"] ?? array(), 0);
+        $this->seedSay("menu items", $added, $present);
+    }
+
+    /**
+     * The config values of the seed: a section key once
+     */
+    protected function seedConfig(SiteManifest $manifest) : void
+    {
+        include_once("beans/ConfigBean.php");
+        $added = $present = 0;
+        foreach ($manifest->seed["config"] ?? array() as $section => $values) {
+            $config = new ConfigBean();
+            $config->setSection((string)$section);
+            foreach ($values as $key => $value) {
+                if (!is_null($config->get((string)$key, null))) {
+                    $present++;
+                    continue;
+                }
+                $config->set((string)$key, $value);
+                $added++;
+            }
+        }
+        $this->seedSay("config values", $added, $present);
+    }
+
+    protected function seedSay(string $what, int $added, int $present) : void
+    {
+        if ($added + $present === 0) return;
+        $this->say("  $what: $added added" . (($present > 0) ? ", $present there already (kept)" : ""));
+    }
+
+    /**
+     * The key of the row of '$bean' matching '$columns' (column => value) - 0 for none
+     */
+    protected static function SeedFind(DBTableBean $bean, array $columns) : int
+    {
+        $query = $bean->query($bean->key());
+        foreach ($columns as $column => $value) $query->stmt->where()->match($column, $value);
+        $query->stmt->limit(1);
+        $query->exec();
+        $row = $query->next();
+        $query->free();
+        return is_array($row) ? (int)$row[$bean->key()] : 0;
     }
 
     //the tables of the features ----------------------------------------------------------------------------------
