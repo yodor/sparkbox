@@ -20,7 +20,7 @@ class AuthToken implements ISerializable
     public function __construct(int $id)
     {
         $this->id = $id;
-        $this->hash = Authenticator::RandomToken(AuthToken::TOKEN_LENGTH);
+        $this->hash = Spark::RandomToken(AuthToken::TOKEN_LENGTH);
     }
 
     public function getID() : int

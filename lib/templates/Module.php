@@ -794,7 +794,7 @@ class Module
             $message = $e->getMessage();
             if (Debug::IsEnabled()) $message .= " - " . $e->getTraceAsString();
             //the error content shows it as text (it can carry the requested values)
-            Template::ErrorConfig("Error:$path", htmlspecialchars($message));
+            Template::ErrorConfig("Error:$path", Spark::AttributeValue($message));
         }
 
         try {
@@ -807,7 +807,7 @@ class Module
             $message = $e->getMessage();
             if (Debug::IsEnabled()) $message .= " - " . $e->getTraceAsString();
             //the error content shows it as text (it can carry the requested values)
-            Template::ErrorConfig("Error:$path", htmlspecialchars($message));
+            Template::ErrorConfig("Error:$path", Spark::AttributeValue($message));
             return Template::LoadContent();
         }
     }

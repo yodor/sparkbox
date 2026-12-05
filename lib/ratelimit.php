@@ -40,6 +40,7 @@ class RateLimiter
         $botName = RateLimiter::IdentifyBot();
         if ($botName === null) return;
 
+        //runs from config/boot.php before sparkbox.php: no Spark yet - the same hash as Spark::Hash()
         $installId = hash("xxh3", APP_PATH);
         $file = sys_get_temp_dir() . "/ratelimit-" . preg_replace("/[^a-z0-9_-]/", "", $botName) . "-" . $installId;
         if (RateLimiter::$EnableDebug) error_log("RateLimiter: $botName - $file");

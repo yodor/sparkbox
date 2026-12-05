@@ -33,7 +33,7 @@ class AssetBundle
     public static function Href(string $type, array $files) : string
     {
         $list = implode("|", $files);
-        $files = rtrim(strtr(base64_encode((string)gzdeflate($list, 9)), "+/", "-_"), "=");
+        $files = Spark::Base64URLEncode((string)gzdeflate($list, 9));
         return Spark::Get(Config::LOCAL) . "/assets/" . AssetBundle::ROUTE . AssetBundle::Hash($list) . "." . $type
             . "?" . AssetBundle::KEY_FILES . "=" . $files;
     }
@@ -48,7 +48,7 @@ class AssetBundle
             $path = explode("@", $entry, 2)[0];
             $versions[] = (new FileVersion($path))->token();
         }
-        return substr(sha1($list . "#" . implode(",", $versions)), 0, 16);
+        return Spark::Hash($list . "#" . implode(",", $versions));
     }
 
     /**
@@ -59,7 +59,7 @@ class AssetBundle
      */
     protected static function Files(string $type, string $encoded) : array
     {
-        $data = base64_decode(strtr($encoded, "-_", "+/"), true);
+        $data = Spark::Base64URLDecode($encoded, true);
         $list = ($data === false) ? false : @gzinflate($data, 65536);
         if (!is_string($list) || $list === "") throw new Exception("Bad bundle");
 

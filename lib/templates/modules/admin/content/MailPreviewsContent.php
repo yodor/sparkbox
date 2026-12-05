@@ -175,7 +175,7 @@ class MailPreviewsContent extends TemplateContent
             $frame = new TextComponent("", "frame");
             $frame->setTagName("div");
             $frame->setContents("<iframe class='mail' sandbox title='" . $e($mailer->getSubject()) . "' srcdoc='"
-                . htmlspecialchars($html, ENT_QUOTES | ENT_HTML5, "UTF-8", true) . "'></iframe>");
+                . Spark::AttributeValue($html, true) . "'></iframe>");
             $view->items()->append($frame);
 
             $plain = new TextComponent("", "plain");

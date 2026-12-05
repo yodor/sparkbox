@@ -1,8 +1,9 @@
 <?php
 
 /**
- * Utility class for cleaning HTML input to prevent XSS attacks
- * using DOMDocument + DOMXPath with a whitelist-based approach.
+ * Cleaning of input: the HTML of the editors (InputSanitizer::HTML - an allow list of elements and attributes,
+ * parsed as HTML5 by Dom\HTMLDocument) and the names of SQL columns (SafeSQLColumn).
+ * The same allow list gives the editor its schema (EditorElements), so the editor keeps what is saved.
  */
 class InputSanitizer
 {
@@ -11,7 +12,7 @@ class InputSanitizer
      * @var string
      */
     public static string $defaultAllowedTags =
-        "<br><p><a><ul><ol><li><b><u><i><h1><h2><h3><h4><h5><h6><sub><sup><hr><strong><em><span><img><video><iframe>";
+        "<br><p><a><ul><ol><li><b><u><s><i><h1><h2><h3><h4><h5><h6><sub><sup><hr><blockquote><strong><em><span><img><video><iframe>";
 
     /**
      * Default allowed domains for embedded content (iframes, video src, etc.)
@@ -25,142 +26,110 @@ class InputSanitizer
     ];
 
     /**
-     * Sanitizes HTML input using DOMDocument and DOMXPath.
+     * The attributes kept per element ('*' - on every allowed element)
+     */
+    const array ALLOWED_ATTRIBUTES = array(
+        "a"      => array("href", "title", "target", "rel"),
+        "img"    => array("src", "alt", "title", "width", "height", "loading"),
+        "iframe" => array("src", "width", "height", "frameborder", "allow", "allowfullscreen", "title", "loading"),
+        "video"  => array("src", "width", "height", "controls", "poster", "preload", "title"),
+        "*"      => array("class", "id", "style"),
+    );
+
+    /**
+     * Elements removed together with their content - any other element that is not allowed is unwrapped (its content
+     * stays: the paragraphs inside a pasted <div>, <table> or <font> remain paragraphs)
+     */
+    const array DROPPED = array("script", "style", "noscript", "template", "object", "embed", "head", "title", "meta",
+                                "link", "base", "form", "input", "button", "select", "textarea", "svg", "math");
+
+    /**
+     * Attribute names and values starting with these are removed
+     */
+    const array DANGEROUS_PREFIXES = array("javascript:", "vbscript:", "data:", "file:", "about:",
+                                           "on", "xmlns", "formaction", "action", "background");
+
+    /**
+     * Sanitizes an HTML fragment: allowed elements and attributes only, comments out, the text as it is - the result
+     * is serialized HTML (special characters stay escaped: a typed "&lt;script&gt;" stays text)
      *
      * @param string      $html           Raw (potentially unsafe) HTML
      * @param string|null $allowedTags    Optional override of allowed tags string
      * @param array|null  $allowedDomains Optional override of allowed domains
      * @return string                     Sanitized HTML fragment
      */
-    public static function HTML(
-        string $html,
-        ?string $allowedTags = null,
-        ?array $allowedDomains = null
-    ): string {
+    public static function HTML(string $html, ?string $allowedTags = null, ?array $allowedDomains = null): string
+    {
         $html = trim($html);
-        if ($html === '') {
-            return '';
-        }
+        if ($html === "") return "";
 
-        $allowedTags    = $allowedTags    ?? self::$defaultAllowedTags;
+        $allowedElements = self::parseAllowedTags($allowedTags ?? self::$defaultAllowedTags);
         $allowedDomains = $allowedDomains ?? self::$allowedDomains;
 
-        $allowedElements = self::parseAllowedTags($allowedTags);
+        $doc = Dom\HTMLDocument::createFromString("<!DOCTYPE html><html><head></head><body>" . $html . "</body></html>",
+                                                  LIBXML_NOERROR, "UTF-8");
+        $body = $doc->body;
+        if ($body === null) return "";
 
-        // Full document structure with correct DOCTYPE
-        $wrapped = '<!DOCTYPE html>'
-            . '<html lang="bg">'
-            . '<head><meta charset="UTF-8"></head>'
-            . '<body>' . $html . '</body>'           // ← no inner <div>
-            . '</html>';
-
-        $doc = new DOMDocument('1.0', 'UTF-8');
-        libxml_use_internal_errors(true);
-
-        // Load without NOIMPLIED flag (we provide full structure)
-        $success = $doc->loadHTML($wrapped, LIBXML_NOBLANKS);
-
-        if (!$success || $doc->documentElement === null) {
-            throw new Exception("HTML Parse Error: ".libxml_get_last_error());
+        foreach (iterator_to_array((new Dom\XPath($doc))->query(".//comment()", $body)) as $comment) {
+            $comment->remove();
         }
 
-        libxml_clear_errors();
-
-        $xpath = new DOMXPath($doc);
-
-        // Allowed attributes per tag
-        $allowedAttributes = [
-            'a'      => ['href', 'title', 'target', 'rel'],
-            'img'    => ['src', 'alt', 'title', 'width', 'height', 'loading'],
-            'iframe' => ['src', 'width', 'height', 'frameborder', 'allow', 'allowfullscreen', 'title', 'loading'],
-            'video'  => ['src', 'width', 'height', 'controls', 'poster', 'preload', 'title'],
-            '*'      => ['class', 'id', 'style'],
-        ];
-
-        $dangerousPrefixes = [
-            'javascript:', 'vbscript:', 'data:', 'file:', 'about:',
-            'on', 'xmlns', 'formaction', 'action', 'background',
-        ];
-
-        // Process all elements
-        $elements = $xpath->query('//body//*');
-        foreach ($elements as $node) {
-            if ($node->nodeType !== XML_ELEMENT_NODE) {
+        foreach (iterator_to_array($body->querySelectorAll("*")) as $element) {
+            if (!$element->isConnected) continue;
+            $tag = strtolower($element->localName);
+            if (in_array($tag, self::DROPPED, true)) {
+                $element->remove();
                 continue;
             }
-
-            $tag = strtolower($node->nodeName);
-
             if (!in_array($tag, $allowedElements, true)) {
-                // Forbidden tag → replace with text content
-                $text = $doc->createTextNode($node->textContent);
-                $node->parentNode->replaceChild($text, $node);
+                $element->replaceWith(...iterator_to_array($element->childNodes));
                 continue;
             }
-
-            // Process attributes
-            $attributesToRemove = [];
-
-            foreach ($node->attributes as $attr) {
-                $attrName  = strtolower($attr->name);
-                $attrValue = trim($attr->value);
-                $valueLower = strtolower($attrValue);
-
-                $allowedForTag = ($allowedAttributes[$tag] ?? []) + ($allowedAttributes['*'] ?? []);
-
-                if (!in_array($attrName, $allowedForTag, true)) {
-                    $attributesToRemove[] = $attr->name;
-                    continue;
-                }
-
-                // Dangerous attribute name?
-                foreach ($dangerousPrefixes as $prefix) {
-                    if (str_starts_with($attrName, $prefix)) {
-                        $attributesToRemove[] = $attr->name;
-                        continue 2;
-                    }
-                }
-
-                // Dangerous value (protocol handlers)?
-                foreach ($dangerousPrefixes as $prefix) {
-                    if (str_starts_with($valueLower, $prefix)) {
-                        $attributesToRemove[] = $attr->name;
-                        continue 2;
-                    }
-                }
-
-                // Domain restriction for src/href on media elements
-                if (in_array($attrName, ['src', 'href'], true)) {
-                    if ($attrValue === '' || $valueLower === '#') {
-                        continue;
-                    }
-
-                    if (in_array($tag, ['iframe', 'video'], true) && $attrName === 'src') {
-                        $host = parse_url($attrValue, PHP_URL_HOST);
-                        if ($host === null || !in_array($host, $allowedDomains, true)) {
-                            $attributesToRemove[] = $attr->name;
-                        }
-                    }
-                }
-            }
-
-            // Apply removals
-            foreach ($attributesToRemove as $attrName) {
-                $node->removeAttribute($attrName);
-            }
+            self::cleanAttributes($element, $tag, $allowedDomains);
         }
 
-        // Extract cleaned content (direct children of <body>)
-        $cleanHtml = '';
-        $body = $doc->getElementsByTagName('body')->item(0);
-        if ($body && $body->hasChildNodes()) {
-            foreach ($body->childNodes as $child) {
-                $cleanHtml .= $doc->saveHTML($child);
-            }
-        }
+        return trim($body->innerHTML);
+    }
 
-        // Decode entities for readable output
-        return html_entity_decode($cleanHtml, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+    /**
+     * Remove the attributes of '$element' that are not allowed or carry a dangerous name / value
+     */
+    protected static function cleanAttributes(Dom\Element $element, string $tag, array $allowedDomains) : void
+    {
+        $allowed = array_merge(self::ALLOWED_ATTRIBUTES[$tag] ?? array(), self::ALLOWED_ATTRIBUTES["*"]);
+        foreach ($element->getAttributeNames() as $name) {
+            $lower = strtolower($name);
+            $value = strtolower(trim((string)$element->getAttribute($name)));
+            $remove = !in_array($lower, $allowed, true);
+            foreach (self::DANGEROUS_PREFIXES as $prefix) {
+                if (str_starts_with($lower, $prefix) || str_starts_with($value, $prefix)) $remove = true;
+            }
+            //embedded media only from the allowed hosts
+            if (!$remove && $lower === "src" && in_array($tag, array("iframe", "video"), true) && $value !== "") {
+                $host = parse_url($value, PHP_URL_HOST);
+                if (!is_string($host) || !in_array($host, $allowedDomains, true)) $remove = true;
+            }
+            if ($remove) $element->removeAttribute($name);
+        }
+    }
+
+    /**
+     * The schema of the editor (TinyMCE valid_elements) from the same allow list - the editor keeps only what the
+     * save keeps (<div> becomes <p>, <b> <strong>, <i> <em>)
+     * @return string
+     */
+    public static function EditorElements() : string
+    {
+        $aliases = array("p" => "p/div", "strong" => "strong/b", "em" => "em/i");
+        $elements = array("@[" . implode("|", self::ALLOWED_ATTRIBUTES["*"]) . "]");
+        foreach (self::parseAllowedTags(self::$defaultAllowedTags) as $tag) {
+            if (in_array($tag, array("b", "i"), true)) continue;
+            $name = $aliases[$tag] ?? $tag;
+            $attributes = self::ALLOWED_ATTRIBUTES[$tag] ?? array();
+            $elements[] = $name . (count($attributes) > 0 ? "[" . implode("|", $attributes) . "]" : "");
+        }
+        return implode(",", $elements);
     }
 
     /**
@@ -173,9 +142,8 @@ class InputSanitizer
     {
         preg_match_all('/[a-zA-Z0-9]+/', $tagString, $matches);
         $tags = array_map('strtolower', $matches[0]);
-        return array_unique($tags);
+        return array_values(array_unique($tags));
     }
-
 
     /**
      * Checks if the provided string is suitable as a single-word SQL column name.

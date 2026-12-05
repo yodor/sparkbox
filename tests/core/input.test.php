@@ -20,6 +20,30 @@ test("plain fields lose tags, HTML fields keep allowed tags only", function () {
     assertTrue(!str_contains($html, "<script"), $html);
 });
 
+test("HTML fields: the paragraphs inside an element that is not allowed stay paragraphs, typed markup stays text", function () {
+    include_once("utils/InputSanitizer.php");
+    foreach (array("<div><p>One</p><p>Two</p></div>", "<table><tr><td><p>One</p><p>Two</p></td></tr></table>",
+                   "<font face=x><p>One</p><p>Two</p></font>", "<!--StartFragment--><p class=MsoNormal>One<o:p></o:p></p><p>Two</p>") as $pasted) {
+        assertSame(1, preg_match("#<p[^>]*>One</p><p>Two</p>#", Spark::SanitizeInput($pasted, true)), $pasted);
+    }
+    assertSame("<ul><li>One</li><li>Two</li></ul>", Spark::SanitizeInput("<ul><li>One</li><li>Two</li></ul>", true));
+    //a typed "<script>" (the editor sends it escaped) is text, never markup
+    assertSame("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>", Spark::SanitizeInput("<p>&lt;script&gt;alert(1)&lt;/script&gt;</p>", true));
+    assertSame("<p>Цена&nbsp;10 € &amp; „кавички“</p>", Spark::SanitizeInput("<p>Цена&nbsp;10 € &amp; „кавички“</p>", true));
+    //removed with their content: scripts, styles; attributes: events, script addresses, embeds from other hosts
+    assertSame("<p>A<a>l</a></p>", Spark::SanitizeInput("<p onclick=\"x()\">A<script>alert(1)</script><style>p{}</style><a href=\"javascript:x\">l</a></p>", true));
+    assertSame("<iframe></iframe><iframe src=\"https://www.youtube.com/embed/1\"></iframe>",
+               Spark::SanitizeInput("<iframe src=\"https://evil.com/x\"></iframe><iframe src=\"https://www.youtube.com/embed/1\"></iframe>", true));
+});
+
+test("the editor schema comes from the same allow list", function () {
+    include_once("utils/InputSanitizer.php");
+    $schema = InputSanitizer::EditorElements();
+    foreach (array("p/div", "ul", "li", "h2", "blockquote", "strong/b", "a[href|title|target|rel]") as $part) {
+        assertTrue(in_array($part, explode(",", $schema), true), "$part in $schema");
+    }
+});
+
 test("Component::setText escapes, setContents keeps HTML", function () {
     $cmp = new Component(false);
     $cmp->setText("<img src=x onerror=alert(1)> & \"q\"");

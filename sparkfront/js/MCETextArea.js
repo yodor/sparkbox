@@ -10,6 +10,17 @@ class MCETextArea extends Component {
 
         this.editor = null;
 
+        //the schema of the editor - the allow list of the save (InputSanitizer::EditorElements)
+        this.validElements = null;
+
+    }
+
+    /**
+     * The elements and attributes the editor keeps (TinyMCE valid_elements) - the same the save keeps
+     * @param {string} validElements
+     */
+    setValidElements(validElements) {
+        this.validElements = validElements;
     }
 
 
@@ -17,9 +28,8 @@ class MCETextArea extends Component {
         return {
             schema: 'html5',
 
-            extended_valid_elements: 'img[*],a[*],br',
             remove_redundant_brs: false,
-            valid_elements: 'p/div,br,strong,em',
+            valid_elements: this.validElements ?? 'p/div,br,strong/b,em/i,a[href|title|target|rel],img[src|alt|title|width|height]',
 
             strict_loading_mode: true,
 
@@ -57,7 +67,8 @@ class MCETextArea extends Component {
             width: '100%',
 
             //content_css: "/mycontent.css",
-            content_style: "p { margin: 0; } body { line-height: 1; }",
+            //paragraphs look like paragraphs (as on the page), not like line breaks
+            content_style: "body { line-height: 1.4; } p { margin: 0 0 0.8em 0; }",
 
             license_key: 'gpl',
 
@@ -107,6 +118,21 @@ class MCETextArea extends Component {
             //     console.log('change keyup');
             //     editor.save(); // updates this instance's textarea
             // });
+
+            //the editor types inside its own frame: key presses there do not reach the page - the Ctrl / Cmd
+            //combinations are given to the page too (its shortcuts, like Ctrl+S to save the form, work in the editor)
+            editor.on('keydown', (event) => {
+                if (!(event.ctrlKey || event.metaKey)) return;
+                const copy = new KeyboardEvent('keydown', {
+                    key: event.key, code: event.code, ctrlKey: event.ctrlKey, metaKey: event.metaKey,
+                    shiftKey: event.shiftKey, altKey: event.altKey, bubbles: true, cancelable: true
+                });
+                //a page handler took it: the editor and the browser do not
+                if (!editor.getElement().dispatchEvent(copy)) {
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                }
+            });
 
             editor.on('init', (event) => {
                 this.onEditorInit(editor);

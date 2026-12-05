@@ -71,7 +71,7 @@ class CookiesPanel extends PageSection
         $container = new Container(false);
         $container->setComponentClass("info");
 
-        $esc = fn(string $text) : string => htmlspecialchars($text, ENT_QUOTES);
+        $esc = fn(string $text) : string => Spark::AttributeValue($text);
 
         $terms = DynamicPageURL::Group("terms")->toString();
         $text = new TextComponent(

@@ -33,10 +33,10 @@ abstract class ResetLinksBean extends DBTableBean
 
         $this->deleteRef("userID", (string)$userID);
 
-        $token = bin2hex(random_bytes(32));
+        $token = Spark::RandomToken(64);
         $row = array(
             "userID" => $userID,
-            "token_hash" => hash("sha256", $token),
+            "token_hash" => Spark::CryptoHash($token),
             "created" => time(),
             "expires" => time() + static::LIFETIME,
         );
@@ -53,7 +53,7 @@ abstract class ResetLinksBean extends DBTableBean
     public function userID(string $token) : int
     {
         if (!preg_match("/^[0-9a-f]{64}$/", $token)) return -1;
-        $row = $this->getResult("token_hash", hash("sha256", $token), "userID", "expires");
+        $row = $this->getResult("token_hash", Spark::CryptoHash($token), "userID", "expires");
         if (!is_array($row)) return -1;
         if ((int)$row["expires"] < time()) return -1;
         return (int)$row["userID"];

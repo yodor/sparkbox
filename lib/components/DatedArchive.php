@@ -116,7 +116,7 @@ class DatedArchive extends Container {
 
         for ($month = 1; $month <= 12; $month++) {
 
-            $monthName = DatedBean::MonthName($month);
+            $monthName = Spark::MonthName($month);
 
             $have_data = in_array($month, $months);
 

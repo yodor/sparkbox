@@ -88,8 +88,10 @@ test("the texts of the scripts: HTMLHead::addTexts gives the page their translat
     assertTrue(str_contains($html, '"Clear":"Изчисти"'), $html);
 });
 
-test("dates of the lists: the month in the language of the site (DateCell)", function () {
-    include_once("components/renderers/cells/DateCell.php");
-    assertSame("ноември", DateCell::MonthName((int)strtotime("2026-11-25 10:00:00")));
-    assertSame("януари", DateCell::MonthName((int)strtotime("2027-01-02 10:00:00")));
+test("dates: the month in the language of the site (Spark::MonthName, Spark::DateFormat)", function () {
+    assertSame("ноември", Spark::MonthName(11));
+    assertSame("януари", Spark::MonthName(1));
+    assertSame("25 ноември 2026, 10:15", Spark::DateFormat("2026-11-25 10:15:00"));
+    assertSame("2 януари 2027", Spark::DateFormat("2027-01-02 10:00:00", false));
+    assertSame("not a date", Spark::DateFormat("not a date"));
 });

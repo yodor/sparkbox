@@ -1,5 +1,6 @@
 <?php
 include_once("input/renderers/TextArea.php");
+include_once("utils/InputSanitizer.php");
 
 class MCETextArea extends TextArea
 {
@@ -36,8 +37,8 @@ class MCETextArea extends TextArea
     public function requiredScript(): array
     {
         $arr = parent::requiredScript();
-        //$arr[] = Spark::Get(Config::SPARK_LOCAL) . "/js/tiny_mce/tinymce.min.js";
-        $arr[] = "https://cdn.jsdelivr.net/npm/tinymce@latest/tinymce.min.js";
+        //the major version pinned: its fixes arrive, a new major version (paste, keys, schema) only by a change here
+        $arr[] = "https://cdn.jsdelivr.net/npm/tinymce@8/tinymce.min.js";
 
 
         $arr[] = Spark::Get(Config::SPARK_LOCAL) . "/js/MCETextArea.js";
@@ -57,6 +58,7 @@ class MCETextArea extends TextArea
             onPageLoad(function () {
                 let mce = new MCETextArea();
                 mce.setName("<?php echo $this->dataInput->getName();?>");
+                mce.setValidElements(<?php echo json_encode(InputSanitizer::EditorElements(), JSON_HEX_TAG | JSON_HEX_AMP);?>);
                 mce.initialize();
             });
         </script>

@@ -25,18 +25,6 @@ abstract class Authenticator
     }
 
     /**
-     * Random hex string from a cryptographically secure source - login challenges, auth cookies,
-     * confirmation codes, order references
-     * @param int $length number of hex characters
-     * @return string
-     */
-    public static function RandomToken(int $length): string
-    {
-        if ($length < 1) return "";
-        return substr(bin2hex(random_bytes((int)ceil($length / 2))), 0, $length);
-    }
-
-    /**
      * Return the context name this class is handling
      * @return string
      */
@@ -286,7 +274,7 @@ abstract class Authenticator
             Debug::ErrorLog("Reusing login token: " . $token);
         }
         else {
-            $token = Authenticator::RandomToken(32);
+            $token = Spark::RandomToken(32);
             Debug::ErrorLog("Produced new login token: " . $token);
             $this->session->set(AuthContext::LOGIN_TOKEN, $token);
         }

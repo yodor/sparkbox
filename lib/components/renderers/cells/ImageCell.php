@@ -177,7 +177,7 @@ class ImageCell extends TableCell implements IPhotoRenderer
             $this->constructItems($data);
         }
         catch (Exception $e) {
-            $this->setContents(htmlspecialchars($e->getMessage()));
+            $this->setContents(Spark::AttributeValue($e->getMessage()));
             $this->imageList->setRenderEnabled(false);
             return;
         }

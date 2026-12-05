@@ -57,7 +57,7 @@ class PublicationsContent extends TemplateBeanContent
             $url->setData(array("year" => $year, "month" => $month));
             Module::RedirectCanonical($url);
             $this->setPageURL($url, array("year", "month", Paginator::KEY_PAGE));
-            $this->config->title = $this->listTitle() . " - " . DatedBean::MonthName($month) . " " . $year;
+            $this->config->title = $this->listTitle() . " - " . Spark::MonthName($month) . " " . $year;
         }
         else {
             //old addresses of the module itself

@@ -332,7 +332,7 @@ class SparkFile {
         $this->close();
 
         $target = $this->getAbsoluteFilename();
-        $temp = $target . "." . bin2hex(random_bytes(6)) . ".tmp";
+        $temp = $target . "." . Spark::RandomToken(12) . ".tmp";
 
         $written = @file_put_contents($temp, $data);
         if ($written !== strlen($data)) {

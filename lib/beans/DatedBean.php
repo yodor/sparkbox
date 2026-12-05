@@ -208,37 +208,6 @@ class DatedBean extends DBTableBean
         return $this->queryMonthYear($year, $month)->count();
     }
 
-    /**
-     * Returns full or abbreviated month name in the desired locale
-     *
-     * @param int    $monthNumber  1–12
-     * @param bool   $short        false = full name, true = abbreviated (3 letters)
-     * @return string
-     */
-    public static function MonthName(int $monthNumber, bool $short = false): string
-    {
-        if ($monthNumber < 1 || $monthNumber > 12) {
-            throw new InvalidArgumentException('Month must be between 1 and 12');
-        }
-
-        $pattern = $short ? 'MMM' : 'MMMM';
-
-        $formatter = new IntlDateFormatter(
-            locale:          Spark::Get(Config::DEFAULT_LOCALE),
-            dateType:        IntlDateFormatter::NONE,
-            timeType:        IntlDateFormatter::NONE,
-            timezone:        'UTC',
-            calendar:        IntlDateFormatter::GREGORIAN,
-            pattern:         $pattern
-        );
-
-        // Most reliable: use DateTime + format('U') → integer timestamp
-        $dt = new DateTime();
-        $dt->setDate(2000, $monthNumber, 1);
-        $dt->setTime(12, 0, 0);           // noon avoids midnight DST issues
-
-        return $formatter->format($dt);
-    }
     // 	public function pastEventsBefore($year, $month, $limit=1){
     // 			$select = "SELECT SQL_CALC_FOUND_ROWS *, MONTH({$this->datefield}) AS month, YEAR({$this->datefield}) AS year FROM {$this->table} WHERE {$this->filter} AND ( MONTH({$this->datefield})<$month and YEAR({$this->datefield})=$year) OR  YEAR({$this->datefield})<$year ORDER BY {$this->datefield} DESC LIMIT $limit";
     // 			$total = -1;

@@ -111,7 +111,7 @@ class MailView
      */
     public function e(mixed $value) : string
     {
-        return htmlspecialchars((string)$value, ENT_QUOTES | ENT_HTML5, "UTF-8");
+        return Spark::AttributeValue((string)$value, true);
     }
 
     public function accent() : string

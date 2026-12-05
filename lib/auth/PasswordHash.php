@@ -93,7 +93,8 @@ class PasswordHash
      */
     public function hmacVerify(string $token, string $client_hmac): bool
     {
-        $server_hmac = hash_hmac('sha256', $token, hash("sha256", $this->password, false),false);
+        //the login page computes the same in the browser: sha256 is fixed by that protocol, not Spark::CryptoHash()
+        $server_hmac = hash_hmac("sha256", $token, Spark::Hash($this->password, "sha256"));
         return hash_equals($server_hmac, $client_hmac);
     }
 }

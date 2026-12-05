@@ -1,0 +1,41 @@
+<?php
+/**
+ * The shared functions of Spark:: - hashing (Hash, CryptoHash), tokens, base64url, plain text of HTML, escaping
+ */
+
+test("Spark::Hash: xxh3 by default, another algorithm by name, a length", function () {
+    assertSame(hash("xxh3", "abc"), Spark::Hash("abc"));
+    assertSame(16, strlen(Spark::Hash("abc")));
+    assertSame(substr(hash("xxh3", "abc"), 0, 12), Spark::Hash("abc", "xxh3", 12));
+    assertSame(hash("sha256", "abc"), Spark::Hash("abc", "sha256"));
+});
+
+test("Spark::CryptoHash: the crypto algorithm of the framework", function () {
+    assertSame(hash(Spark::CRYPTO_ALGORITHM, "token"), Spark::CryptoHash("token"));
+    assertSame(substr(hash(Spark::CRYPTO_ALGORITHM, "token"), 0, 16), Spark::CryptoHash("token", 16));
+    assertTrue(Spark::CryptoHash("a") !== Spark::CryptoHash("b"));
+});
+
+test("Spark::Base64URLEncode / Decode: no '+', '/', '='; strict refuses other characters", function () {
+    $data = "\xff\xfe\xfd binary ? / +";
+    $encoded = Spark::Base64URLEncode($data);
+    assertSame(0, preg_match("#[+/=]#", $encoded), $encoded);
+    assertSame($data, Spark::Base64URLDecode($encoded, true));
+    assertSame(false, Spark::Base64URLDecode("**", true));
+});
+
+test("Spark::PlainText: paragraphs and list items keep a space, scripts out, entities as characters", function () {
+    assertSame("Първи абзац Втори Бук & „х“ Едно Две",
+        Spark::PlainText("<p>Първи&nbsp;абзац</p><p>Втори <b>Б</b>ук &amp; „х“</p><script>x()</script><STYLE>p{}</STYLE><ul><li>Едно</li><li>Две</li></ul>"));
+    assertSame("ред 1 ред 2", Spark::PlainText("ред 1<br>\r\n\tред 2"));
+    assertSame("", Spark::PlainText("<p></p>"));
+});
+
+test("Spark::MetaDescription: plain text cut at a space", function () {
+    assertSame("Първи абзац", Spark::MetaDescription("<p>Първи абзац</p><p>Втори абзац</p>", 15));
+});
+
+test("Spark::AttributeValue: an entity kept by default, escaped again with doubleEncode", function () {
+    assertSame("a &amp; b &lt;", Spark::AttributeValue("a &amp; b <"));
+    assertSame("a &amp;amp; b", Spark::AttributeValue("a &amp; b", true));
+});

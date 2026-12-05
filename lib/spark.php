@@ -596,14 +596,47 @@ final class Spark {
     }
 
     /**
-     * Non-cryptographic hashing
+     * The algorithm of Spark::CryptoHash() - one place to move to a stronger one (sha512 ...)
+     */
+    const string CRYPTO_ALGORITHM = "sha256";
+
+    /**
+     * The hashing of the framework - keys, versions, cache names: fast, not cryptographic (xxh3, 16 hex characters).
+     * Tokens and secrets use Spark::CryptoHash().
      * @param string $data
-     * @param string $algorithm Default algorithm xxh3
+     * @param string $algorithm Default algorithm xxh3 (a protocol that fixes its algorithm names it here)
+     * @param int $length The first '$length' characters of the hash (0 - all of it)
      * @return string
      */
-    final static public function Hash(string $data, string $algorithm="xxh3") : string
+    final static public function Hash(string $data, string $algorithm="xxh3", int $length=0) : string
     {
-        return hash($algorithm, $data);
+        $hash = hash($algorithm, $data);
+        return ($length > 0) ? substr($hash, 0, $length) : $hash;
+    }
+
+    /**
+     * Cryptographic hashing - the stored form of tokens (reset links ...): Spark::CRYPTO_ALGORITHM.
+     * Moving the default to another algorithm makes the hashes stored before it unknown - fine for short-lived
+     * tokens; something kept longer stores its algorithm with it.
+     * @param string $data
+     * @param int $length The first '$length' characters of the hash (0 - all of it)
+     * @return string
+     */
+    final static public function CryptoHash(string $data, int $length=0) : string
+    {
+        return Spark::Hash($data, Spark::CRYPTO_ALGORITHM, $length);
+    }
+
+    /**
+     * Random hex string from a cryptographically secure source - login challenges, auth cookies, reset links,
+     * confirmation codes, order references
+     * @param int $length number of hex characters
+     * @return string
+     */
+    final static public function RandomToken(int $length) : string
+    {
+        if ($length < 1) return "";
+        return substr(bin2hex(random_bytes((int)ceil($length / 2))), 0, $length);
     }
 
     final static public function Slugify(string $text) : string
@@ -638,11 +671,13 @@ final class Spark {
      * Safe to use in: attribute values (value="", data-*, title="") and between html tags like <textarea>.
      *
      * @param string $value Input string (possibly previously escaped)
+     * @param bool $doubleEncode true: escape every '&', also of an entity already in '$value' - text that is shown
+     *                           as it is (a whole HTML document in srcdoc, the values of a mail template)
      * @return string       Escaped string safe for HTML output
      */
-    final static public function AttributeValue(string $value) : string
+    final static public function AttributeValue(string $value, bool $doubleEncode = false) : string
     {
-        return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, "UTF-8", false);
+        return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, "UTF-8", $doubleEncode);
     }
 
     final static public function AttributeName(string $name) : string
@@ -668,18 +703,28 @@ final class Spark {
 
     }
 
+    /**
+     * The text of HTML: scripts and styles out, a space where a block or line ends ('<p>One</p><p>Two</p>' - 'One Two',
+     * not 'OneTwo'), the tags out, the entities as their characters, control characters and runs of spaces as one space.
+     * Plain text for feeds, JSON-LD, mail subjects, labels, meta tags - escape it again where it is written.
+     * @param string $html
+     * @return string
+     */
+    final static public function PlainText(string $html) : string
+    {
+        $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#is', " ", $html) ?? $html;
+        $text = preg_replace("#<(br|hr|/?(p|div|li|ul|ol|h[1-6]|blockquote|tr|td|th|table|section|article))\b[^>]*>#i", " ", $text) ?? $text;
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, "UTF-8");
+        //literal '\r\n' of old escaped data, control and format characters, the spaces (also no-break) as one
+        $text = str_replace("\\r\\n", " ", $text);
+        $text = preg_replace("/[\p{Cc}\p{Cf}\s\x{00A0}]+/u", " ", $text) ?? $text;
+        return trim($text);
+    }
+
     final static public function MetaDescription(string $value, int $max_length = -1) : string
     {
 
-        $value = str_replace("\\r\\n", " ", $value);
-        $value = Spark::ReplaceTags($value);
-        //the text of the entities ('&quot;' was left as 'quot;') - the attribute escapes it again when written
-        $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, "UTF-8");
-        //control and format characters out, the spaces as one
-        $value = preg_replace("/[\p{Cc}\p{Cf}]+/u", " ", $value);
-        $value = preg_replace("/\s+/u", " ", $value);
-
-        $value = trim($value);
+        $value = Spark::PlainText($value);
         //longer than max_length: cut to the size, then back to the last space (when there is one)
         if ($max_length > 0 && mb_strlen($value) > $max_length) {
             $value = mb_substr($value, 0, $max_length);
@@ -709,12 +754,36 @@ final class Spark {
         rmdir($dirPath);
     }
 
+    /**
+     * '2026-11-25 10:15:00' as '25 ноември 2026, 10:15' - the month in the language of the site (Config::DEFAULT_LOCALE)
+     * @param string $date
+     * @param bool $time with the time of the day
+     * @return string '$date' as it is when it is not a date
+     */
     final static public function DateFormat(string $date, bool $time = TRUE) : string
     {
-        $tm = "";
-        if ($time) $tm = "H:i";
+        $stamp = strtotime($date);
+        if ($stamp === false) return $date;
+        return date("j ", $stamp) . Spark::MonthName((int)date("n", $stamp)) . date(" Y", $stamp) . ($time ? date(", H:i", $stamp) : "");
+    }
 
-        return date("j F Y $tm", strtotime($date));
+    /**
+     * The name of the month (1 - 12) in the language of the site (Config::DEFAULT_LOCALE): 'ноември', short 'ное'
+     * @param int $month
+     * @param bool $short
+     * @return string
+     */
+    final static public function MonthName(int $month, bool $short = false) : string
+    {
+        if ($month < 1 || $month > 12) throw new InvalidArgumentException("Month must be between 1 and 12");
+        static $formatters = array();
+        $key = Spark::Get(Config::DEFAULT_LOCALE) . ($short ? "-short" : "");
+        if (!isset($formatters[$key])) {
+            $formatters[$key] = new IntlDateFormatter((string)Spark::Get(Config::DEFAULT_LOCALE), IntlDateFormatter::NONE,
+                IntlDateFormatter::NONE, "UTC", IntlDateFormatter::GREGORIAN, $short ? "LLL" : "LLLL");
+        }
+        $name = $formatters[$key]->format(gmmktime(12, 0, 0, $month, 15, 2000));
+        return is_string($name) ? $name : "";
     }
 
     /**
@@ -786,9 +855,21 @@ final class Spark {
     }
 
 
-    final static public function Base64URLDecode($input) : false|string
+    /**
+     * base64 for addresses: '-' '_' instead of '+' '/', no '=' padding
+     */
+    final static public function Base64URLEncode(string $data) : string
     {
-        return base64_decode(strtr($input, '-_', '+/'));
+        return rtrim(strtr(base64_encode($data), "+/", "-_"), "=");
+    }
+
+    /**
+     * @param string $input base64url (Spark::Base64URLEncode)
+     * @param bool $strict false on a character outside the alphabet (base64_decode strict)
+     */
+    final static public function Base64URLDecode(string $input, bool $strict = false) : false|string
+    {
+        return base64_decode(strtr($input, '-_', '+/'), $strict);
     }
 
     static private function SiteTitleArray(array $path) : array
