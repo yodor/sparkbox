@@ -109,3 +109,91 @@ test("manifest: deploy --adopt reads a core site, keeps the secrets out, writes 
     assertSame(array("PAGE_CACHE_ENABLED" => false), $manifest->settings);
     assertTrue(str_contains($run("--write"), "exists - --force"), "an existing manifest is kept without --force");
 });
+
+test("manifest blocks: the managed lines into one block where the first was - comments kept, secrets and others left", function () {
+    $source = "<?php\ninclude_once(\"config.php\");\n\nSpark::Set(Config::SITE_TITLE, \"Old\");\n\n"
+        . "//the mail frame\nSpark::Set(Config::MAIL_ACCENT_COLOR, \"#111111\"); //the site colour\n"
+        . "//Spark::Set(Config::THEME, \"dark\");\nSpark::Set(Config::PHPMAILER_SMTP_PASSWORD, \"secret\");\n"
+        . "Spark::Set(Config::CACHE_PATH, __DIR__ . \"/cache\");\n";
+    $lines = SiteManifest::SettingLines("Config", array("SITE_TITLE" => "New", "MAIL_ACCENT_COLOR" => "#222222"));
+    $managed = fn(string $line) => SiteManifest::IsSettingLine($line, "Config");
+    $written = SiteManifest::WriteBlock($source, $lines, $managed);
+    $expected = "<?php\ninclude_once(\"config.php\");\n\n" . SiteManifest::BLOCK_BEGIN
+        . " - from config/manifest.php: change the manifest, then deploy.php --update --write\n"
+        . "Spark::Set(Config::SITE_TITLE, \"New\");\n//the mail frame\nSpark::Set(Config::MAIL_ACCENT_COLOR, \"#222222\"); //the site colour\n"
+        . SiteManifest::BLOCK_END . "\n\n//Spark::Set(Config::THEME, \"dark\");\nSpark::Set(Config::PHPMAILER_SMTP_PASSWORD, \"secret\");\n"
+        . "Spark::Set(Config::CACHE_PATH, __DIR__ . \"/cache\");\n";
+    assertSame($expected, $written);
+    assertSame($written, SiteManifest::WriteBlock($written, $lines, $managed), "a second write changes nothing");
+
+    //the block replaced: the new values, the comments of its lines kept
+    $lines = SiteManifest::SettingLines("Config", array("SITE_TITLE" => "Newer", "MAIL_ACCENT_COLOR" => "#333333", "THEME" => "light"));
+    $again = SiteManifest::WriteBlock($written, $lines, $managed);
+    assertTrue(str_contains($again, "//the mail frame\nSpark::Set(Config::MAIL_ACCENT_COLOR, \"#333333\"); //the site colour\nSpark::Set(Config::THEME, \"light\");"), $again);
+    assertTrue(str_contains($again, "Spark::Set(Config::PHPMAILER_SMTP_PASSWORD, \"secret\");"), "the secret stays");
+
+    //a file without managed lines: the block at its end; a new file
+    assertSame("<?php\n//x\n\n" . SiteManifest::BLOCK_BEGIN . " - from config/manifest.php: change the manifest, then deploy.php --update --write\n"
+        . "Module::AddRoute(\"news\");\n" . SiteManifest::BLOCK_END . "\n",
+        SiteManifest::WriteBlock("<?php\n//x\n", array("Module::AddRoute(\"news\");"), fn($l) => str_starts_with($l, "Module::AddRoute(")));
+    assertTrue(str_starts_with(SiteManifest::WriteBlock("", array("x();"), fn($l) => false), "<?php\n"), "a new file");
+});
+
+test("manifest: a new core site from a manifest, --check, a change by hand found, --update --write", function () {
+    $base = sys_get_temp_dir() . "/spark-manifest-site-" . getmypid() . "-" . bin2hex(random_bytes(4));
+    register_shutdown_function(fn() => exec("rm -rf " . escapeshellarg($base)));
+    mkdir($base);
+    $manifest = new SiteManifest();
+    $manifest->face = "core";
+    $manifest->title = "Manifest Site";
+    $manifest->host = "manifest.example.org";
+    $manifest->locale = "bg-bg";
+    $manifest->settings = array("PAGE_CACHE_TTL" => 600, "DEFAULT_SERVICE_NAME" => "Сайт");
+    file_put_contents("$base/site.manifest.php", $manifest->toPHP("the test"));
+
+    $tool = PHP_BINARY . " " . escapeshellarg(dirname(__DIR__, 2) . "/tools/deploy.php");
+    $run = function (string $arguments) use ($tool) : array {
+        exec("$tool $arguments 2>&1", $output, $code);
+        return array($code, implode("\n", $output));
+    };
+    $site = "$base/site";
+    [$code, $output] = $run("--manifest=" . escapeshellarg("$base/site.manifest.php") . " --folder=" . escapeshellarg($site));
+    assertSame(0, $code, $output);
+    $settings = (string)file_get_contents("$site/config/settings.php");
+    foreach (array("Spark::Set(Config::SITE_TITLE, \"Manifest Site\");", "Spark::Set(Config::DEFAULT_LOCALE, \"bg-bg\");",
+                   "Spark::Set(Config::PAGE_CACHE_TTL, 600);", "Spark::Set(Config::DB_ENABLED, false);", SiteManifest::BLOCK_BEGIN) as $line) {
+        assertTrue(str_contains($settings, $line), "$line in\n$settings");
+    }
+    assertTrue(str_contains((string)file_get_contents("$site/robots.txt"), "Sitemap: https://manifest.example.org/sitemap.xml"), "the host");
+    $kept = SiteManifest::Load("$site/" . SiteManifest::FILE);
+    assertSame("Manifest Site", $kept->title);
+    assertSame(false, $kept->settings["DB_ENABLED"], "the defaults are kept with the manifest");
+
+    [$code, $output] = $run("--check --folder=" . escapeshellarg($site));
+    assertSame(0, $code, $output);
+    assertTrue(str_contains($output, "The files agree with the manifest."), $output);
+
+    //a change by hand: --check names it and fails, --update --write puts the manifest back
+    file_put_contents("$site/config/settings.php", str_replace("PAGE_CACHE_TTL, 600", "PAGE_CACHE_TTL, 30", $settings));
+    [$code, $output] = $run("--check --folder=" . escapeshellarg($site));
+    assertSame(1, $code, $output);
+    assertTrue(str_contains($output, "setting PAGE_CACHE_TTL: the files 30, the manifest 600"), $output);
+    [$code, $output] = $run("--update --write --folder=" . escapeshellarg($site));
+    assertSame(0, $code, $output);
+    [$code, $output] = $run("--check --folder=" . escapeshellarg($site));
+    assertSame(0, $code, $output);
+
+    //refused: the description twice, another face, an unknown setting
+    [$code, $output] = $run("--manifest=" . escapeshellarg("$base/site.manifest.php") . " --title=X --folder=" . escapeshellarg("$base/two"));
+    assertTrue($code !== 0 && str_contains($output, "--title: in the manifest"), $output);
+    $manifest->face = "store";
+    file_put_contents("$base/store.manifest.php", $manifest->toPHP("the test"));
+    [$code, $output] = $run("--manifest=" . escapeshellarg("$base/store.manifest.php") . " --folder=" . escapeshellarg("$base/three"));
+    assertTrue($code !== 0 && str_contains($output, "sparkstore/tools/deploy.php builds it"), $output);
+    $manifest->face = "core";
+    $manifest->settings = array("NO_SUCH_SETTING" => 1);
+    file_put_contents("$base/typo.manifest.php", $manifest->toPHP("the test"));
+    [$code, $output] = $run("--manifest=" . escapeshellarg("$base/typo.manifest.php") . " --folder=" . escapeshellarg("$base/four"));
+    assertTrue($code !== 0 && str_contains($output, "unknown settings in the manifest: NO_SUCH_SETTING"), $output);
+    assertTrue(!file_exists("$base/four") && !file_exists("$base/three"), "a refused manifest leaves no folder");
+});

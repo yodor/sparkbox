@@ -14,6 +14,11 @@ include_once("deploy/SiteManifest.php");
  * (sparkfront); with --db the database is enabled and --admin creates the root administrator (userID 1 - it can not
  * be deleted, suspended or limited).
  *
+ * A new site is written from its manifest (--manifest=<file>, else one made from the arguments) and keeps it as
+ * config/manifest.php; the lines the manifest describes stand in a marked block of their file (SiteManifest::WriteBlock).
+ *
+ * check: where the files of the site and its config/manifest.php disagree - nothing is changed.
+ *
  * adopt: the manifest of an existing site (config/manifest.php - SiteManifest) read from its config files and site
  * init - shown, or written with --write.
  *
@@ -50,6 +55,15 @@ class SiteDeployment
     public bool $force = false;
     //adopt: write the manifest of an existing site from its files
     public bool $adopt = false;
+    //check: compare the files of the site with its manifest
+    public bool $check = false;
+    //a new site from this manifest file
+    public string $manifestFile = "";
+    protected ?SiteManifest $manifest = null;
+    //the arguments describing the site that were given - not together with --manifest
+    protected array $described = array();
+    //the routes of the manifest (null: the defaults of the tool)
+    protected ?array $manifestRoutes = null;
 
     protected int $changes = 0;
     protected int $warnings = 0;
@@ -77,6 +91,10 @@ class SiteDeployment
             . "      a new site in an empty (or new) folder - the database name is also its user\n"
             . "  php $tool --update --folder=<site root> [--write] [--remove-links] [--force] [--sparkbox=<path>] [--app=<path>]\n"
             . "      the SparkBox part of an existing site root again - a dry run without --write\n"
+            . "  php $tool --manifest=<file> --folder=<empty folder> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
+            . "      a new site from a manifest (title, locale, features, routes, settings ...) - kept as " . SiteManifest::FILE . "\n"
+            . "  php $tool --check --folder=<site root>\n"
+            . "      where the files of the site and its " . SiteManifest::FILE . " disagree - nothing is changed\n"
             . "  php $tool --adopt --folder=<site root> [--write] [--force]\n"
             . "      the manifest of an existing site (" . SiteManifest::FILE . ") from its files - shown, written with --write\n";
     }
@@ -96,8 +114,14 @@ class SiteDeployment
             $this->argument($name, $value);
         }
         if ($this->folder === "") throw new Exception("--folder is required");
-        if ($this->update && $this->adopt) throw new Exception("--update or --adopt, not both");
-        if (!$this->update && !$this->adopt && trim($this->title) === "") throw new Exception("--title is required");
+        if ((int)$this->update + (int)$this->adopt + (int)$this->check > 1) throw new Exception("one of --update, --adopt, --check");
+        if ($this->manifestFile !== "") {
+            if ($this->update || $this->adopt || $this->check) throw new Exception("--manifest is for a new site - --update and --check read the site's own " . SiteManifest::FILE);
+            if (count($this->described) > 0) throw new Exception("--" . implode(", --", $this->described) . ": in the manifest, not on the command line");
+            $this->manifest = SiteManifest::Load($this->manifestFile);
+            $this->title = $this->manifest->title;
+        }
+        if (!$this->update && !$this->adopt && !$this->check && trim($this->title) === "") throw new Exception("--title is required");
         if ($this->adminEmail !== "" && $this->dbName === "") throw new Exception("--admin needs --db (the administrators are in the database)");
     }
 
@@ -113,7 +137,7 @@ class SiteDeployment
             return $parts;
         };
         switch ($name) {
-            case "title": $this->title = (string)$value; break;
+            case "title": $this->title = (string)$value; $this->described[] = $name; break;
             case "folder": $this->folder = rtrim((string)$value, "/"); break;
             case "db": [$this->dbName, $this->dbPass] = $pair($value, "db"); break;
             case "dbhost":
@@ -125,16 +149,17 @@ class SiteDeployment
                 [$this->adminEmail, $this->adminPass] = $pair($value, "admin");
                 if (!filter_var($this->adminEmail, FILTER_VALIDATE_EMAIL)) throw new Exception("--admin: not an email address");
                 break;
-            case "theme": $this->theme = (string)$value; break;
+            case "theme": $this->theme = (string)$value; $this->described[] = $name; break;
             case "language":
                 //the two-letter code ('bg'; the earlier '<name>:<code>' form is understood)
                 $parts = explode(":", (string)$value);
                 $this->languageCode = strtolower(trim((string)end($parts)));
                 if (!preg_match("/^[a-z]{2}$/", $this->languageCode)) throw new Exception("--language: a two-letter code (bg)");
                 if (!$this->localeGiven) $this->locale = $this->languageCode . "-" . $this->languageCode;
+                $this->described[] = $name;
                 break;
-            case "locale": $this->locale = (string)$value; $this->localeGiven = true; break;
-            case "timezone": $this->timezone = (string)$value; break;
+            case "locale": $this->locale = (string)$value; $this->localeGiven = true; $this->described[] = $name; break;
+            case "timezone": $this->timezone = (string)$value; $this->described[] = $name; break;
             case "sparkbox": $this->sparkboxPath = rtrim((string)$value, "/"); break;
             case "app": $this->appPath = rtrim((string)$value, "/"); break;
             case "update": $this->update = true; break;
@@ -142,6 +167,8 @@ class SiteDeployment
             case "remove-links": $this->removeLinks = true; break;
             case "force": $this->force = true; break;
             case "adopt": $this->adopt = true; break;
+            case "check": $this->check = true; break;
+            case "manifest": $this->manifestFile = (string)$value; break;
             default: throw new Exception("Unknown argument: --$name");
         }
     }
@@ -154,6 +181,7 @@ class SiteDeployment
     {
         try {
             if ($this->adopt) return $this->adoptSite();
+            if ($this->check) return $this->checkSite();
             return $this->update ? $this->updateSite() : $this->createSite();
         }
         catch (Exception $e) {
@@ -197,6 +225,10 @@ class SiteDeployment
     protected function createSite() : bool
     {
         $this->write = true;
+        //the manifest first: a refused one leaves no folder behind
+        $manifest = $this->newManifest();
+        $this->applyManifest($manifest);
+
         if (file_exists($this->folder)) {
             if (!is_dir($this->folder)) throw new Exception("'$this->folder' is not a folder");
             $entries = array_diff(scandir($this->folder), array(".", ".."));
@@ -208,10 +240,17 @@ class SiteDeployment
         $this->folder = (string)realpath($this->folder);
         if ($this->appPath === "") $this->appPath = $this->folder;
 
-        $this->say("New " . $this->siteKind() . ": '$this->title' in $this->folder");
+        $this->say("New " . $this->siteKind() . ": '$this->title' in $this->folder" . (($this->manifestFile !== "") ? " - from $this->manifestFile" : ""));
         $this->say("  " . $this->pathsLine());
 
-        foreach ($this->siteFiles() as $file => $content) {
+        $files = $this->siteFiles();
+        foreach ($this->manifestFiles($manifest) as $file => [$lines, $isManaged]) {
+            $files[$file] = SiteManifest::WriteBlock($files[$file] ?? "", $lines, $isManaged);
+        }
+        $files["robots.txt"] = $this->robotsText($files["robots.txt"] ?? "", $manifest->host);
+        $files[SiteManifest::FILE] = $manifest->toPHP($this->layer() . "/tools/deploy.php");
+
+        foreach ($files as $file => $content) {
             $this->put($this->folder . "/" . $file, $content);
             $this->say("  $file");
         }
@@ -295,6 +334,7 @@ class SiteDeployment
      */
     protected function routes() : array
     {
+        if (!is_null($this->manifestRoutes)) return $this->manifestRoutes;
         if ($this->dbName === "") return array();
         return array("admin", "pages", "news", "faq");
     }
@@ -325,16 +365,9 @@ class SiteDeployment
     {
         $lines = array(
             "<?php",
-            "//the settings of the site - written by " . $this->layer() . "/tools/deploy.php, change them here",
+            "//the settings of the site - the block from config/manifest.php; secrets and computed values below it",
             "include_once(\"config.php\");",
             "",
-            "Spark::Set(Config::SITE_TITLE, " . var_export($this->title, true) . ");",
-            "Spark::Set(Config::THEME, " . var_export($this->theme, true) . ");",
-            "Spark::Set(Config::DB_ENABLED, " . (($this->dbName !== "") ? "TRUE" : "FALSE") . ");",
-            "Spark::Set(Config::TRANSLATOR_ENABLED, FALSE);",
-            "Spark::Set(Config::DEFAULT_LOCALE, " . var_export($this->locale, true) . ");",
-            "Spark::Set(Config::TIMEZONE, " . var_export($this->timezone, true) . ");",
-            "Spark::Set(Config::PHPMAILER_ENABLED, FALSE);",
         );
         return implode("\n", $lines) . "\n";
     }
@@ -357,10 +390,7 @@ class SiteDeployment
 
     protected function routesFile() : string
     {
-        $lines = array("<?php", "//the modules of the site by their address folder - the root index.php (Module::Route)");
-        foreach ($this->routes() as $route) $lines[] = "Module::AddRoute(\"$route\");";
-        if (count($this->routes()) < 1) $lines[] = "//Module::AddRoute(\"admin\"); - the admin and the other modules need the database";
-        return implode("\n", $lines) . "\n";
+        return "<?php\n//the modules of the site by their address folder - the root index.php (Module::Route)\n";
     }
 
     /**
@@ -403,6 +433,207 @@ class SiteDeployment
         return "/*\n * The css of the site - the site layer: it wins over the core and the store. The theme '$this->theme' gives the\n"
             . " * tokens (sparkfront/css/themes/$this->theme.css); set the ones this site changes here.\n */\n"
             . "@layer site {\n\n:root {\n    /* --theme-accent: #b9b3a3; */\n}\n\n}\n";
+    }
+
+    //the manifest of a new site, the blocks ---------------------------------------------------------------------------
+
+    /**
+     * The face this tool builds (core / store)
+     */
+    protected function face() : string
+    {
+        $faces = $this->faces();
+        return (string)end($faces);
+    }
+
+    /**
+     * The settings a new site gets unless its manifest sets them: NAME (Config) / Class::NAME => value
+     * @return array<string, mixed>
+     */
+    protected function defaultSettings() : array
+    {
+        return array(
+            "THEME" => $this->theme,
+            "DB_ENABLED" => ($this->dbName !== ""),
+            "TRANSLATOR_ENABLED" => false,
+            "TIMEZONE" => $this->timezone,
+            "PHPMAILER_ENABLED" => false,
+        );
+    }
+
+    /**
+     * The features of a new site made from the arguments (the core face: none)
+     * @return array<string>
+     */
+    protected function siteFeatures() : array
+    {
+        return array();
+    }
+
+    /**
+     * The manifest of a new site: --manifest (with the default settings it does not set), else made from the
+     * arguments - the face of this tool, checked
+     * @throws Exception
+     */
+    protected function newManifest() : SiteManifest
+    {
+        if (!is_null($this->manifest)) {
+            $manifest = $this->manifest;
+            $manifest->settings = array_merge($this->defaultSettings(), $manifest->settings);
+        }
+        else {
+            $manifest = new SiteManifest();
+            $manifest->face = $this->face();
+            $manifest->title = $this->title;
+            $manifest->locale = strtolower($this->locale);
+            $manifest->features = $this->siteFeatures();
+            $manifest->routes = $this->routes();
+            $manifest->settings = $this->defaultSettings();
+        }
+        $this->checkManifest($manifest, true);
+        return $manifest;
+    }
+
+    /**
+     * A manifest this tool can build: its face, known settings, features the face has
+     * @param bool $create a new site: only the face of this tool
+     * @throws Exception
+     */
+    protected function checkManifest(SiteManifest $manifest, bool $create) : void
+    {
+        $manifest->validate();
+        if (!in_array($manifest->face, $this->faces(), true) || ($create && $manifest->face !== $this->face())) {
+            throw new Exception("the manifest is of the '$manifest->face' face - " . (($manifest->face === "store") ? "sparkstore" : "sparkbox") . "/tools/deploy.php builds it");
+        }
+        $this->loadSettingClasses();
+        $unknown = $manifest->unknownSettings();
+        if (count($unknown) > 0) throw new Exception("unknown settings in the manifest: " . implode(", ", $unknown));
+        if ($manifest->face === "core" && count($manifest->features) > 0) throw new Exception("features: the store face (config/include.php)");
+    }
+
+    /**
+     * The classes of the settings (their constants are the setting names)
+     */
+    protected function loadSettingClasses() : void
+    {
+        include_once("config.php");
+    }
+
+    /**
+     * The description of the manifest into the deployment (the page class name, the module inits follow it)
+     */
+    protected function applyManifest(SiteManifest $manifest) : void
+    {
+        $this->title = $manifest->title;
+        $this->locale = $manifest->locale;
+        $this->languageCode = $manifest->language();
+        $this->manifestRoutes = $manifest->routes;
+    }
+
+    /**
+     * The files with a manifest block: file => array(the block lines, fn(string $line) : bool - a line it replaces)
+     * @return array<string, array{0: array<string>, 1: Closure}>
+     */
+    protected function manifestFiles(SiteManifest $manifest) : array
+    {
+        $settings = array_merge(array("SITE_TITLE" => $manifest->title, "DEFAULT_LOCALE" => $manifest->locale), $manifest->settingsOf("Config"));
+        $routes = array();
+        foreach ($manifest->routes as $route) $routes[] = "Module::AddRoute(\"$route\");";
+        if (count($routes) < 1) $routes[] = "//only the main module (the admin and the other modules need the database)";
+        return array(
+            "config/settings.php" => array(SiteManifest::SettingLines("Config", $settings), fn(string $line) => SiteManifest::IsSettingLine($line, "Config")),
+            "config/routes.php" => array($routes, fn(string $line) => str_starts_with($line, "Module::AddRoute(")),
+        );
+    }
+
+    /**
+     * robots.txt with the sitemap line of '$host' (the host of the manifest) - as it is when there is no host
+     */
+    protected function robotsText(string $robots, string $host) : string
+    {
+        if ($host === "") return $robots;
+        $line = "Sitemap: https://$host/sitemap.xml";
+        $count = 0;
+        $robots = (string)preg_replace("/^#?[ \t]*Sitemap:.*$/mi", $line, $robots, 1, $count);
+        if ($count === 0) $robots = rtrim($robots) . "\n\n$line\n";
+        return $robots;
+    }
+
+    /**
+     * The files of the site as its manifest writes them: file => array(now, with the manifest) - only the changed
+     * @return array<string, array{0: string, 1: string}>
+     */
+    protected function manifestChanges(SiteManifest $manifest, string $root) : array
+    {
+        $changes = array();
+        foreach ($this->manifestFiles($manifest) as $file => [$lines, $isManaged]) {
+            $now = is_file("$root/$file") ? (string)file_get_contents("$root/$file") : "";
+            $new = SiteManifest::WriteBlock($now, $lines, $isManaged);
+            if ($new !== $now) $changes[$file] = array($now, $new);
+        }
+        $now = is_file("$root/robots.txt") ? (string)file_get_contents("$root/robots.txt") : "";
+        $new = $this->robotsText($now, $manifest->host);
+        if ($new !== $now) $changes["robots.txt"] = array($now, $new);
+        return $changes;
+    }
+
+    /**
+     * The manifest of an existing site (config/manifest.php) - null when it has none
+     * @throws Exception
+     */
+    protected function siteManifest(string $root) : ?SiteManifest
+    {
+        if (!is_file("$root/" . SiteManifest::FILE)) return null;
+        $manifest = SiteManifest::Load("$root/" . SiteManifest::FILE);
+        $this->checkManifest($manifest, false);
+        return $manifest;
+    }
+
+    /**
+     * --check: the files of the site read as --adopt reads them, against its manifest - false when they disagree
+     * @throws Exception
+     */
+    protected function checkSite() : bool
+    {
+        if (!is_dir($this->folder)) throw new Exception("'$this->folder' is not a folder");
+        $root = (string)realpath($this->folder);
+        $manifest = $this->siteManifest($root);
+        if (is_null($manifest)) throw new Exception("no " . SiteManifest::FILE . " - " . $this->layer() . "/tools/deploy.php --adopt --write writes it from the site");
+        $this->say("Site: $root - the $manifest->face face, " . SiteManifest::FILE);
+
+        $notes = array();
+        $files = new SiteManifest();
+        $files->face = $this->siteFace($root);
+        $this->readManifest($root, $files, $notes);
+        $differences = $manifest->differences($files);
+        foreach ($differences as $line) $this->say("  ! $line");
+
+        $blocks = count($this->manifestChanges($manifest, $root));
+        if (count($differences) === 0) {
+            $this->say("The files agree with the manifest." . (($blocks > 0) ? " ($blocks file(s) without the manifest block yet - --update --write puts it in.)" : ""));
+            return true;
+        }
+        $this->say("\n" . count($differences) . " difference(s): --update --write writes the manifest into the files, --adopt --write --force takes the files into the manifest.");
+        return false;
+    }
+
+    /**
+     * --update: the manifest blocks of the files (a dry run shows the changes)
+     */
+    protected function updateManifestBlocks(?SiteManifest $manifest) : void
+    {
+        $this->say("\n0. " . SiteManifest::FILE);
+        if (is_null($manifest)) {
+            $this->say("  none - " . $this->layer() . "/tools/deploy.php --adopt --write writes it from the site");
+            return;
+        }
+        $changes = $this->manifestChanges($manifest, $this->folder);
+        if (count($changes) === 0) $this->say("  the files agree with the manifest");
+        foreach ($changes as $file => [$now, $new]) {
+            $this->say("  $file:");
+            foreach (SiteManifest::LineChanges($now, $new) as $line) $this->say("    $line");
+            $this->put($this->folder . "/" . $file, $new);
+        }
     }
 
     //adopt ------------------------------------------------------------------------------------------------------------
@@ -675,8 +906,11 @@ class SiteDeployment
             return false;
         }
 
+        $manifest = $this->siteManifest($root);
+        $this->updateManifestBlocks($manifest);
         $this->updateHtaccess();
         $this->updateIndex($index);
+        if (!is_null($manifest)) $this->manifestRoutes = $manifest->routes;
         $routes = $this->updateRoutes();
         $this->updateLinks($routes);
 
@@ -810,7 +1044,12 @@ class SiteDeployment
         $moduleFolders = $this->moduleFolders();
         $routesFile = $this->folder . "/config/routes.php";
         $routes = array();
-        if (is_file($routesFile)) {
+        if (!is_null($this->manifestRoutes)) {
+            //the routes block of the manifest (step 0)
+            foreach ($this->manifestRoutes as $route) $routes[$route] = $route;
+            $this->say("  routes (the manifest): " . ((count($routes) > 0) ? implode(", ", $routes) : "none"));
+        }
+        else if (is_file($routesFile)) {
             if (preg_match_all('/Module::AddRoute\(\s*"([^"]+)"\s*(?:,\s*"([^"]+)"\s*)?\)/', (string)file_get_contents($routesFile), $mm, PREG_SET_ORDER)) {
                 foreach ($mm as $m) $routes[$m[1]] = (($m[2] ?? "") !== "") ? $m[2] : $m[1];
             }

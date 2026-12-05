@@ -241,6 +241,10 @@ JS;
         if (!$this->preferred_title && $this->pageContent instanceof TemplateContent) {
             $this->preferred_title = $this->pageContent->fallbackTitle();
         }
+        //still none (a home page without a title of its own): the title of the site - a page always has one
+        if (!$this->preferred_title) {
+            $this->preferred_title = Spark::Get(Config::SITE_TITLE);
+        }
 
         //the site default: the SEO settings of the admin (config section 'seo') - a site with a database
         if (!$this->description && Spark::GetBoolean(Config::DB_ENABLED)) {

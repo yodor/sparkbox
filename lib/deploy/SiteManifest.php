@@ -181,6 +181,202 @@ class SiteManifest
         return "array(\n" . implode(",\n", $lines) . ",\n" . str_repeat("    ", $level) . ")";
     }
 
+    //the marked blocks of the site files (written by --update / a new site) -----------------------------------------
+
+    const string BLOCK_BEGIN = "//manifest: begin";
+    const string BLOCK_END = "//manifest: end";
+
+    /**
+     * '$source' with its manifest block holding '$lines': the block replaced when the file has one; else the lines
+     * '$isManaged' accepts (single-line statements, not commented) are taken out and the block goes where the first
+     * of them was - at the end of the file when there is none. The other lines of the file stay as they are.
+     * @param string $source the file ("" - a new file)
+     * @param array<string> $lines the lines of the block
+     * @param Closure $isManaged fn(string $trimmedLine) : bool - a line the block replaces
+     * @return string
+     */
+    public static function WriteBlock(string $source, array $lines, Closure $isManaged) : string
+    {
+        if ($source === "") $source = "<?php\n";
+        $fileLines = explode("\n", rtrim($source, "\n"));
+
+        //the comments of a line it replaces stay with its new line: at its end ('//senders name') and the comment
+        //lines right above it ('//the mail frame: the colour of the site')
+        $comments = array();
+        $above = array();
+        $keep = function (string $line, array $lead) use (&$comments, &$above) : void {
+            $line = trim($line);
+            $statement = preg_match("#^(.*?;)\s*(//.*)$#", $line, $m) ? $m[1] : $line;
+            if (isset($m[2])) $comments[SiteManifest::StatementKey($statement)] = $m[2];
+            if (count($lead) > 0) $above[SiteManifest::StatementKey($statement)] = $lead;
+        };
+        //the comment lines at the end of '$list' (right above the next line), taken out of it
+        $takeLead = function (array &$list) : array {
+            $lead = array();
+            while (count($list) > 0 && str_starts_with(trim((string)end($list)), "//")
+                   && !str_starts_with(trim((string)end($list)), SiteManifest::BLOCK_BEGIN)) {
+                array_unshift($lead, trim((string)array_pop($list)));
+            }
+            return $lead;
+        };
+        $block = function () use ($lines, &$comments, &$above) : array {
+            $result = array(SiteManifest::BLOCK_BEGIN . " - from config/manifest.php: change the manifest, then deploy.php --update --write");
+            foreach ($lines as $line) {
+                $key = SiteManifest::StatementKey($line);
+                foreach ($above[$key] ?? array() as $lead) $result[] = $lead;
+                $comment = $comments[$key] ?? "";
+                $result[] = ($comment !== "") ? "$line $comment" : $line;
+            }
+            $result[] = SiteManifest::BLOCK_END;
+            return $result;
+        };
+
+        $begin = $end = -1;
+        foreach ($fileLines as $index => $line) {
+            if ($begin < 0 && str_starts_with(trim($line), SiteManifest::BLOCK_BEGIN)) $begin = $index;
+            else if ($begin >= 0 && trim($line) === SiteManifest::BLOCK_END) { $end = $index; break; }
+        }
+        if ($begin >= 0 && $end > $begin) {
+            $inside = array();
+            for ($index = $begin + 1; $index < $end; $index++) {
+                $line = trim($fileLines[$index]);
+                if (str_starts_with($line, "//") || $line === "") {
+                    $inside[] = $line;
+                    continue;
+                }
+                $keep($line, $takeLead($inside));
+                $inside = array();
+            }
+            array_splice($fileLines, $begin, $end - $begin + 1, $block());
+            return implode("\n", $fileLines) . "\n";
+        }
+
+        $result = array();
+        $at = -1;
+        foreach ($fileLines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed !== "" && !str_starts_with($trimmed, "//") && $isManaged($trimmed)) {
+                $lead = $takeLead($result);
+                if ($at < 0) $at = count($result);
+                $keep($trimmed, $lead);
+                continue;
+            }
+            $result[] = $line;
+        }
+        if ($at < 0) {
+            if (end($result) !== "") $result[] = "";
+            $at = count($result);
+        }
+        array_splice($result, $at, 0, $block());
+        //the empty lines the taken lines leave: one at most
+        $text = (string)preg_replace("/\n(?:[ \t]*\n){2,}/", "\n\n", implode("\n", $result));
+        return rtrim($text) . "\n";
+    }
+
+    /**
+     * What a block line stands for: a setting by its name ("Spark::Set(Config::NAME"), a route by itself
+     * ('Module::AddRoute("news")'), another call by its name - the one line of its kind ("Features::Enable(")
+     */
+    public static function StatementKey(string $statement) : string
+    {
+        $statement = rtrim(trim($statement), ";");
+        if (preg_match("/^(Spark::Set\(\s*[A-Za-z]*Config::[A-Z0-9_]+)/", $statement, $m)) return $m[1];
+        if (str_starts_with($statement, "Module::AddRoute(")) return $statement;
+        $parenthesis = strpos($statement, "(");
+        return ($parenthesis !== false) ? substr($statement, 0, $parenthesis + 1) : $statement;
+    }
+
+    /**
+     * The block lines of settings: "Spark::Set(<Class>::NAME, value);"
+     * @param array<string, mixed> $settings NAME => value
+     */
+    public static function SettingLines(string $class, array $settings) : array
+    {
+        $lines = array();
+        foreach ($settings as $name => $value) {
+            $lines[] = "Spark::Set($class::$name, " . SiteManifest::Export($value, 0) . ");";
+        }
+        return $lines;
+    }
+
+    /**
+     * A line the settings block of '$class' replaces: a Spark::Set of a literal value that is not a secret
+     */
+    public static function IsSettingLine(string $line, string $class) : bool
+    {
+        if (!preg_match("/^Spark::Set\(\s*" . preg_quote($class, "/") . "::([A-Z0-9_]+)\s*,\s*(.+?)\s*\)\s*;\s*(\/\/.*)?$/", $line, $m)) return false;
+        if (SiteManifest::IsSecret($m[1])) return false;
+        SiteManifest::Literal($m[2], $ok);
+        return (bool)$ok;
+    }
+
+    /**
+     * The Config (no class prefix) or '$class::' settings of the manifest: NAME => value
+     */
+    public function settingsOf(string $class) : array
+    {
+        $result = array();
+        foreach ($this->settings as $name => $value) {
+            $parts = explode("::", (string)$name, 2);
+            if (count($parts) === 1 && $class === "Config") $result[$name] = $value;
+            else if (count($parts) === 2 && $parts[0] === $class) $result[$parts[1]] = $value;
+        }
+        return $result;
+    }
+
+    /**
+     * The setting names that are not constants of their class (a typo, a setting of a layer that is not there)
+     * - the classes must be loaded
+     * @return array<string>
+     */
+    public function unknownSettings() : array
+    {
+        $unknown = array();
+        foreach (array_keys($this->settings) as $name) {
+            $constant = str_contains((string)$name, "::") ? (string)$name : "Config::$name";
+            if (!defined($constant)) $unknown[] = (string)$name;
+        }
+        return $unknown;
+    }
+
+    /**
+     * What differs between this manifest and '$files' (the manifest read from the files of the site): one line each
+     * - the seed is left aside (it is the content of a new site)
+     * @return array<string>
+     */
+    public function differences(SiteManifest $files) : array
+    {
+        $result = array();
+        $show = fn(mixed $value) : string => is_null($value) ? "(none)" : SiteManifest::Export($value, 0);
+        $mine = $this->toArray();
+        $theirs = $files->toArray();
+        foreach (array("face", "title", "host", "locale", "features", "catalog", "routes") as $name) {
+            $a = $mine[$name] ?? null;
+            $b = $theirs[$name] ?? null;
+            if ($a != $b) $result[] = "$name: the files " . $show($b) . ", the manifest " . $show($a);
+        }
+        foreach (array_unique(array_merge(array_keys($this->settings), array_keys($files->settings))) as $name) {
+            $a = $this->settings[$name] ?? null;
+            $b = $files->settings[$name] ?? null;
+            if ($a !== $b) $result[] = "setting $name: the files " . $show($b) . ", the manifest " . $show($a);
+        }
+        return $result;
+    }
+
+    /**
+     * The differences of two versions of a file as lines: "- old", "+ new" (order left aside)
+     * @return array<string>
+     */
+    public static function LineChanges(string $old, string $new) : array
+    {
+        $oldLines = array_filter(array_map("rtrim", explode("\n", $old)), fn($l) => trim($l) !== "");
+        $newLines = array_filter(array_map("rtrim", explode("\n", $new)), fn($l) => trim($l) !== "");
+        $changes = array();
+        foreach (array_diff($oldLines, $newLines) as $line) $changes[] = "- " . trim($line);
+        foreach (array_diff($newLines, $oldLines) as $line) $changes[] = "+ " . trim($line);
+        return $changes;
+    }
+
     //reading the files of an existing site (--adopt) ------------------------------------------------------------------
 
     /**

@@ -53,6 +53,23 @@ deleted, suspended or limited). The database name is also its user (`--dbhost=` 
 `--theme=light`, `--language=en` (two-letter; the locale follows it), `--locale=en-us`, `--timezone=Europe/Sofia`; run it without arguments
 for the list.
 
+**The manifest** - every site keeps its description in `config/manifest.php` (in its repo; no secrets, no code):
+its face (`core`, `store`), title, host (the sitemap line of `robots.txt`), locale, features, the catalog parts it
+switches off, routes and settings (the `Spark::Set` lines of `config/settings.php` / `config/store.php` by the name
+of the constant). A new site is written from it - `--manifest=<file>` instead of `--title` and the other options of
+the site, else one is made from the options - and keeps it. The lines it describes stand in a marked block of their
+file (`//manifest: begin` ... `//manifest: end`); the other lines of a file are the site's own.
+
+```
+php sparkstore/tools/deploy.php --manifest=shop.manifest.php --folder=<empty folder> --db=<name>:<password> --admin=<email>:<password>
+php sparkstore/tools/deploy.php --check --folder=<site root>            # the files against the manifest - nothing changes
+php sparkstore/tools/deploy.php --update --write --folder=<site root>   # the manifest into the files (the blocks)
+php sparkstore/tools/deploy.php --adopt --write --force --folder=<site root>   # the files into the manifest
+```
+
+An existing site without a manifest gets one with `--adopt --write`; its first `--update --write` gathers the lines
+into the blocks (their comments go with them; secrets and computed values stay where they are).
+
 **An existing site** - the SparkBox part again (the `.htaccess` block, the front controller, `config/routes.php`
 from the module links, the links): `php tools/deploy.php --update --folder=<site root>` is a dry run, `--write`
 applies it, `--remove-links` removes the module links the routes answer. The site's own `.htaccess` lines stay;
