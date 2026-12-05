@@ -4,6 +4,8 @@ include_once("forms/DynamicPageForm.php");
 include_once("components/renderers/cells/BooleanCell.php");
 include_once("components/renderers/cells/ImageCell.php");
 include_once("components/renderers/cells/DateCell.php");
+include_once("components/renderers/cells/TableCell.php");
+include_once("utils/DynamicPageRoles.php");
 include_once("utils/url/DynamicPageURL.php");
 include_once("templates/content/BeanEditor.php");
 include_once("templates/content/BeanList.php");
@@ -35,8 +37,8 @@ else {
     $config = BeanList::Configure(DynamicPagesBean::class);
     $config->title = tr("Dynamic Pages");
     $config->listFields = array("position" => "#", "item_photo" => "Photo", "item_title" => "Title",
-        "item_date" => "Date", "visible" => "Visible", "keywords" => "Keywords");
-    $config->searchField = array("item_title", "keywords");
+        "item_date" => "Date", "visible" => "Visible", "roles" => "Place on the site", "page_group" => "Group");
+    $config->searchField = array("item_title", "page_group", "roles");
     $config->clearNavigation = true;
 
     $config->observer = function (TemplateEvent $event) {
@@ -48,6 +50,18 @@ else {
         $view->getColumn("item_photo")->setCellRenderer(new ImageCell());
         $view->getColumn("visible")->setCellRenderer(new BooleanCell("Yes", "No"));
         $view->getColumn("item_date")->setCellRenderer(new DateCell());
+        //the places by their names ('Terms and conditions, Page footer')
+        $view->getColumn("roles")->setCellRenderer(new class extends TableCell {
+            public function setData(array $data) : void
+            {
+                parent::setData($data);
+                $names = array();
+                foreach (DynamicPageRoles::Parse((string)($data["roles"] ?? "")) as $role) {
+                    $names[] = DynamicPageRoles::Known($role) ? tr(DynamicPageRoles::All()[$role][0]) : $role;
+                }
+                $this->setText(implode(", ", $names));
+            }
+        });
 
         $actions = $content->getItemActions()->getActions();
 

@@ -63,6 +63,7 @@ abstract class TemplateBeanContent extends TemplateContent implements IContentAc
         if (!$config->title) {
             //the default title of the content: its kind ('Editor', 'List' ...) in the language of the page
             $config->title = tr($this->getContentTitle());
+            $this->defaultTitle = $config->title;
         }
     }
 

@@ -929,8 +929,16 @@ class SiteDeployment
             else {
                 $content = (string)$page["content"];
             }
+            //the places of the site the page takes (DynamicPageRoles - a place no layer registered is noted and kept)
+            $roles = is_array($page["roles"] ?? null) ? implode(";", $page["roles"]) : (string)($page["roles"] ?? "");
+            $roles = DynamicPageRoles::Parse($roles);
+            foreach ($roles as $role) {
+                if (!DynamicPageRoles::Known($role)) $this->warn("seed page '$title': the place '$role' is not registered by a layer");
+            }
             $pages->insert(array("item_title" => $title, "item_date" => date("Y-m-d"), "visible" => 1, "subtitle" => "",
-                                 "content" => $content, "keywords" => (string)($page["keywords"] ?? "")));
+                                 "content" => $content, "roles" => implode(";", $roles),
+                                 "page_group" => DynamicPagesBean::GroupName((string)($page["group"] ?? "")),
+                                 "css_class" => implode(" ", DynamicPagesBean::CssClasses((string)($page["css"] ?? "")))));
             $added++;
         }
         $this->seedSay("pages", $added, $present);

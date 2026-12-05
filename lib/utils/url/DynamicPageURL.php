@@ -4,7 +4,8 @@ include_once("utils/url/PathParameter.php");
 
 /**
  * Address of a dynamic page (DynamicPagesBean): <LOCAL>/pages/<dpID>/<title slug>/ - the pages module.
- * Data keys: dpID, item_title (a row of the bean). Group(): the newest page of a page group (keywords levels).
+ * Data keys: dpID, item_title (a row of the bean). Role(): the newest page with a place of the site ('terms'),
+ * Group(): the newest page of a page group.
  */
 class DynamicPageURL extends URL
 {
@@ -37,12 +38,22 @@ class DynamicPageURL extends URL
     }
 
     /**
-     * URL of the newest page of the group '$levels' (keywords levels, ';' separated - 'footer_page;terms')
+     * URL of the newest visible page that takes the place '$role' of the site (DynamicPageRoles - 'terms')
      */
-    public static function Group(string $levels) : URL
+    public static function Role(string $role) : URL
     {
         $url = new URL(Spark::Get(Config::LOCAL) . self::$urlPageSlug);
-        $url->add(new URLParameter("page_class", $levels));
+        $url->add(new URLParameter("role", $role));
+        return $url;
+    }
+
+    /**
+     * URL of the first page of the page group '$group' (the admin position, then the newest)
+     */
+    public static function Group(string $group) : URL
+    {
+        $url = new URL(Spark::Get(Config::LOCAL) . self::$urlPageSlug);
+        $url->add(new URLParameter("group", $group));
         return $url;
     }
 }

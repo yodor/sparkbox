@@ -5,6 +5,7 @@ include_once("components/Button.php");
 include_once("components/TextComponent.php");
 include_once("components/InlineScript.php");
 include_once("utils/url/DynamicPageURL.php");
+include_once("utils/DynamicPageRoles.php");
 
 /**
  * The cookie consent panel (sparkfront js/SparkCookies.js keeps the choice; css/CookiesPanel.css). A frame shows it
@@ -73,7 +74,7 @@ class CookiesPanel extends PageSection
 
         $esc = fn(string $text) : string => Spark::AttributeValue($text);
 
-        $terms = DynamicPageURL::Group("terms")->toString();
+        $terms = DynamicPageURL::Role(DynamicPageRoles::TERMS)->toString();
         $text = new TextComponent(
             $esc(tr("We use the cookies the site needs to work. With your consent we also use cookies to analyse the visits and for advertising. You can change your choice at any time from the 'cookies' icon at the bottom of the page.")) .
             " <a href='" . $esc($terms) . "'>" . $esc(tr("Terms and Conditions")) . "</a>");

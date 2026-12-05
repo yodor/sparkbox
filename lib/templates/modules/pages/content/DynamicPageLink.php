@@ -2,12 +2,15 @@
 include_once("templates/TemplateContent.php");
 include_once("beans/DynamicPagesBean.php");
 include_once("utils/url/DynamicPageURL.php");
+include_once("utils/DynamicPageRoles.php");
 
 /**
  * The module address itself (/pages/, /pages/index.php):
  *  - ?id= / ?page_id= / ?dpID= (old links, menu items): 301 to the page address
- *  - ?page_class= / ?class= (a group - 'footer_page;terms'): the newest visible page of the group (302 - the newest
- *    page can change)
+ *  - ?role= (a place of the site - 'terms'): the newest visible page with it; ?group=: the first page of the group
+ *    (302 - the page can change)
+ *  - ?page_class= / ?class= (the old ';' levels - 'footer_page;terms'): the registered places among them, the first
+ *    other level as the group
  *  - otherwise the site home
  */
 class DynamicPageLink extends TemplateContent
@@ -26,9 +29,17 @@ class DynamicPageLink extends TemplateContent
             $this->home(tr("Page not found"));
         }
 
-        $levels = DynamicPagesBean::Levels((string)($_GET["page_class"] ?? $_GET["class"] ?? ""));
-        if (count($levels) > 0) {
-            $query = $pages->groupQuery($levels, false, "item_title");
+        //the places and the group asked for - the old levels: the registered places, the first other one the group
+        $roles = DynamicPageRoles::Parse((string)($_GET["role"] ?? ""));
+        $group = DynamicPagesBean::GroupName((string)($_GET["group"] ?? ""));
+        foreach (Spark::Split((string)($_GET["page_class"] ?? $_GET["class"] ?? ""), ";") as $level) {
+            $level = trim($level);
+            if (DynamicPageRoles::Known($level)) $roles[] = $level;
+            else if ($group === "") $group = DynamicPagesBean::GroupName($level);
+        }
+        if (count($roles) > 0 || $group !== "") {
+            $query = (count($roles) > 0) ? $pages->roleQuery($roles, false, "item_title") : $pages->groupQuery($group, true, "item_title");
+            if (count($roles) > 0 && $group !== "") $query->stmt->where()->match("page_group", $group);
             $query->stmt->limit(1);
             $query->exec();
             $row = $query->nextResult();

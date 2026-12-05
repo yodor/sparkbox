@@ -234,7 +234,7 @@ test("menu item editor: Choose Dynamic Page - the pages list in chooser mode, Pr
     $pdo = TestPDO();
     //the dynamic pages table (the bean creates it)
     coreAdmin("/content/pages");
-    $pdo->exec("INSERT INTO dynamic_pages (item_title, item_date, visible, content, keywords, position) VALUES ('Chooser Page', now(), 1, '<p>c</p>', 'chooser_test;', 1)");
+    $pdo->exec("INSERT INTO dynamic_pages (item_title, item_date, visible, content, page_group, position) VALUES ('Chooser Page', now(), 1, '<p>c</p>', 'chooser_test', 1)");
     $id = (int)$pdo->lastInsertId();
     try {
         [$status, $headers, $editor] = coreAdminQuery("/content/menus", array("editID" => -1));
@@ -269,6 +269,40 @@ test("menu item editor: Choose Dynamic Page - the pages list in chooser mode, Pr
     }
     finally {
         $pdo->exec("DELETE FROM dynamic_pages WHERE dpID = $id");
+    }
+});
+
+test("a dynamic page: the places of the site as checkboxes, its group and CSS classes saved, a place unchecked", function () {
+    $query = "path=%2Fcontent%2Fpages&editID=-1";
+    [$formStatus, $formHeaders, $form] = httpRequest("admin/index.php", $query, array("Cookie" => coreAdminCookies()), "/admin/index.php?$query");
+    assertSame(200, $formStatus, "the editor");
+    assertTrue((bool)preg_match("#<input(?=[^>]*type='checkbox')(?=[^>]*value='terms')(?=[^>]*name='roles\\[\\d+\\]')[^>]*>#", $form), "the place 'terms' as a checkbox");
+    assertTrue(str_contains($form, "Linked from the cookies notice"), "its description");
+    assertTrue(!str_contains($form, "render_class") && !str_contains($form, "name='keywords'"), "the old inputs are gone");
+
+    $tag = "pf" . bin2hex(random_bytes(3));
+    $post = function (string $query, array $fields) : array {
+        return httpRequest("admin/index.php", $query, array("Cookie" => coreAdminCookies()), "/admin/index.php?" . $query,
+            array("post" => $fields + array("SubmitForm" => "DynamicPageForm")));
+    };
+    try {
+        [$status, $headers] = $post($query, array("item_title" => "Places $tag", "content" => "<p>x</p>", "visible" => 1,
+            "roles" => array("terms", "not_a_place"), "page_group" => $tag, "css_class" => "One Two"));
+        assertSame(302, $status, "saved");
+        $row = TestPDO()->query("SELECT dpID, roles, page_group, css_class FROM dynamic_pages WHERE page_group = '$tag'")->fetch(PDO::FETCH_ASSOC);
+        assertSame(array("terms", $tag, "One Two"), array($row["roles"], $row["page_group"], $row["css_class"]), "a registered place only");
+
+        //edited: no box checked - no place
+        $id = (int)$row["dpID"];
+        [, , $edit] = httpRequest("admin/index.php", "path=%2Fcontent%2Fpages&editID=$id", array("Cookie" => coreAdminCookies()), "/admin/index.php?path=%2Fcontent%2Fpages&editID=$id");
+        assertTrue((bool)preg_match("#value='terms'[^>]*checked|checked[^>]*value='terms'#", $edit), "the place is checked in the editor");
+        [$status] = $post("path=%2Fcontent%2Fpages&editID=$id", array("item_title" => "Places $tag", "content" => "<p>x</p>", "visible" => 1,
+            "page_group" => $tag, "css_class" => ""));
+        assertSame(302, $status, "updated");
+        assertSame("", TestPDO()->query("SELECT roles FROM dynamic_pages WHERE dpID = $id")->fetchColumn(), "unchecked");
+    }
+    finally {
+        TestPDO()->exec("DELETE FROM dynamic_pages WHERE page_group = '$tag'");
     }
 });
 

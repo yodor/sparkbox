@@ -72,7 +72,8 @@ into the blocks (their comments go with them; secrets and computed values stay w
 
 **The seed** - the content a new site opens with, written once after its tables and the root administrator
 (`--seed` adds what a later manifest brings): `pages` (a title, its text from a file next to the manifest -
-`seed/terms.html`, copied to `config/seed/` - or `content`, `keywords` such as `terms;footer_page`), `menu`
+`seed/terms.html`, copied to `config/seed/` - or `content`; `roles` - the places of the site it takes such as
+`array("terms", "footer_page")` (DynamicPageRoles), `group`, `css`), `menu`
 (title, link, `seo_title`, `seo_description`, `items`; a link `page:<title>` or, on a store, `category:<name>/<sub>`
 is the address of the seeded page / category), `categories` (a store: a tree of names), `config` (section => key =>
 value - `seo` `meta_description`, `store_config` `phone_text` ...). Each item once - a page by its title, a menu
@@ -144,20 +145,43 @@ The page head: title, description, search engines
 
 ![Anatomy of the page head](docs/anatomy-of-the-page-head.svg)
 
-The first value that is set wins:
+A title or a description set in code is used as it is; an empty one goes through the fallbacks, so a page always
+has both:
 
-- **`<title>`** - the content (the path file's `$config->title`, else the content's `getContentTitle()`, or
-  `$this->config->title` / `setTitle()` in its code: a product's SEO title, a category's SEO title ...) → the SEO
-  title of the selected menu item (Content > Menu) → the store frame: the names of the selected menu path → the
-  content's `fallbackTitle()` → `Config::SITE_TITLE`. A content that leaves the title to the menu returns `""` from
-  `getContentTitle()` (the store home, the product lists).
+- **`<title>`** - set in code: `SparkPage::Instance()->setTitle()` in the content's `initialize()` (wins over
+  everything), the path file's `$config->title`, the content's `$this->config->title` (a product's or category's SEO
+  title, a page's SEO title ...) → the SEO title of the selected menu item (Content > Menu) → the content's own:
+  `fallbackTitle()` - by default its name (`getContentTitle()`: 'Контакти', 'Проекти'), a product list 'All
+  Products', a page its title → the store frame: the names of the selected menu path → `Config::SITE_TITLE`.
+  The content's name is a default, not a title set in code: the menu's SEO group wins over it.
 - **`<meta name="description">`** - the content (`setMetaDescription()`) → the SEO description of the selected menu
-  item → Settings > SEO; written as plain text of at most 160 characters (`Spark::MetaDescription`).
+  item → the content's `fallbackDescription()` (a dynamic page: its text) → Settings > SEO → the title; written as
+  plain text of at most 160 characters (`Spark::MetaDescription`).
+- **A dynamic page** - its SEO group first, then the SEO group of the menu item that selects it, then its own title
+  (`fallbackTitle()`) and text (`fallbackDescription()`).
 - The `<h1>` shows the names; the SEO titles go only to `<title>`. SEO inputs: `SEOInputGroup::AddTo($form)`, read
   back with `SEOData::Title()` / `SEOData::Description()`.
 - Also in the head: `robots` (the store: index, follow; noindex for not found, search, preview), the canonical
   address (`addCanonicalParameter()`, `Module::RedirectCanonical()`), Open Graph (the store frame, products, pages),
   JSON-LD (`LinkedData`: Organization, Product, CollectionPage, NewsArticle, FAQPage).
+
+
+Dynamic pages (Content > Pages)
+-------------------------------
+
+Besides its title, text and photo a page has:
+
+- **Place on the site** (`roles`) - the places the code looks for, checkboxes in the editor with their description.
+  Core registers `terms` (the cookies notice, the registration, the checkout link it -
+  `DynamicPageURL::Role(DynamicPageRoles::TERMS)`), the store `footer_page` (the page footer lists them). A layer, a
+  feature or a site adds its own: `DynamicPageRoles::Register("returns", "Returns policy", "Linked from ...")`, then
+  `DynamicPageURL::Role("returns")` / `(new DynamicPagesBean())->roleQuery(array("returns"))`.
+- **Group** (`page_group`) - the admin's own: the pages of one group get a side menu linking each other
+  (`DynamicPageURL::Group("Помощ")` - its first page).
+- **CSS classes** (`css_class`) - added to the page's columns (`.page_data.MyClass`).
+- **SEO** (`seo_title`, `seo_description`) - first; then the menu item's SEO group; then the page's title and text.
+
+The old addresses `/pages/?page_class=footer_page;terms` still answer (the known places, then the group).
 
 
 Forms

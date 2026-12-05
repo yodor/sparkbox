@@ -196,8 +196,7 @@ class SparkSitePage extends SparkPage
     public function setContent(TemplateContent $content) : void
     {
         $this->pageContent = $content;
-        $config = $content->config();
-        if ($config->title) $this->setTitle($config->title);
+        $this->applyContentTitle($content);
         $this->main->items()->append($content->component());
     }
 
@@ -222,14 +221,13 @@ class SparkSitePage extends SparkPage
     {
         $menu = $this->menuBar->getMenu();
         $menu?->selectActive(...$this->menuAddresses());
-        //no title / description from the content: the SEO group of the selected menu item (Content > Menu), as the
-        //store frame - then the site title (SparkPage) and the description of Settings > SEO
+        //no title / description from the content's code: the SEO group of the selected menu item (Content > Menu), as
+        //the store frame - then the content's own, the site title and Settings > SEO (SparkPage)
         if ($menu instanceof MenuItemList) {
             [$title, $description] = $menu->seoTitleDescription();
             if (!$this->preferred_title && $title !== "") $this->preferred_title = $title;
             if (!$this->description && $description !== "") $this->description = $description;
         }
-        if (!$this->preferred_title) $this->preferred_title = Spark::Get(Config::SITE_TITLE);
         parent::applyTitleDescription();
     }
 }

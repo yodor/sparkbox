@@ -222,8 +222,8 @@ test("manifest seed: --seed writes pages, menu (page: links), config once - a se
     $manifest = new SiteManifest();
     $manifest->title = "Seed Site";
     $manifest->seed = array(
-        "pages" => array(array("title" => "About $tag", "file" => "seed/about.html", "keywords" => $tag),
-                         array("title" => "Terms $tag", "content" => "<p>Terms</p>", "keywords" => "$tag;terms")),
+        "pages" => array(array("title" => "About $tag", "file" => "seed/about.html", "group" => $tag, "css" => "about_page"),
+                         array("title" => "Terms $tag", "content" => "<p>Terms</p>", "roles" => array("terms"), "group" => $tag)),
         "menu" => array(array("title" => "Home", "link" => "/$tag/", "seo_title" => "Home of $tag", "items" => array(
                             array("title" => "About", "link" => "page:About $tag")))),
         "config" => array($tag => array("phone" => "0888 000 000")),
@@ -241,6 +241,8 @@ test("manifest seed: --seed writes pages, menu (page: links), config once - a se
 
         $about = $pdo->query("SELECT dpID, content, visible FROM dynamic_pages WHERE item_title = 'About $tag'")->fetch(PDO::FETCH_ASSOC);
         assertSame("<p>One</p><p>Two</p>", $about["content"]);
+        $terms = $pdo->query("SELECT roles, page_group FROM dynamic_pages WHERE item_title = 'Terms $tag'")->fetch(PDO::FETCH_ASSOC);
+        assertSame(array("terms", $tag), array($terms["roles"], $terms["page_group"]), "the place and the group");
         assertSame(1, (int)$about["visible"]);
         $home = $pdo->query("SELECT menuID, seo_title FROM menu_items WHERE link = '/$tag/'")->fetch(PDO::FETCH_ASSOC);
         assertSame("Home of $tag", $home["seo_title"]);
@@ -258,7 +260,7 @@ test("manifest seed: --seed writes pages, menu (page: links), config once - a se
         assertSame(2, (int)$pdo->query("SELECT COUNT(*) FROM menu_items WHERE link = '/$tag/' OR parentID = " . (int)$home["menuID"])->fetchColumn());
     }
     finally {
-        $pdo->exec("DELETE FROM dynamic_pages WHERE keywords LIKE '%$tag%'");
+        $pdo->exec("DELETE FROM dynamic_pages WHERE page_group = '$tag'");
         $pdo->exec("DELETE FROM menu_items WHERE link = '/$tag/'" . (($homeID > 0) ? " OR parentID = $homeID" : ""));
         $pdo->exec("DELETE FROM config WHERE section = '$tag'");
     }

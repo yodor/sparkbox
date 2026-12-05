@@ -185,8 +185,7 @@ JS;
     {
         $this->pageContent = $content;
 
-        $config = $content->config();
-        if ($config->title) $this->setTitle($config->title);
+        $this->applyContentTitle($content);
 
         $this->items()->append($content->component());
     }
@@ -235,22 +234,53 @@ JS;
      *
      * @return void
      */
+    /**
+     * The title the content set: a title set in code wins (setTitle() in the content's initialize()), then the title
+     * of its config when the path file or the content's code set it - not the default name setup() put there (that one
+     * comes after the menu: fallbackTitle())
+     */
+    protected function applyContentTitle(TemplateContent $content) : void
+    {
+        if ($this->preferred_title) return;
+        $title = (string)$content->config()->title;
+        if ($title !== "" && $title !== $content->defaultTitle()) $this->setTitle($title);
+    }
+
+    /**
+     * The title after the content's own fallback - the store frame: the names of the selected menu path
+     */
+    protected function pathTitle() : string
+    {
+        return "";
+    }
+
     protected function applyTitleDescription() : void
     {
-        //no title from the content or the frame: the default title of the content
+        //no title from the code of the content or the frame (the menu): the content's own (its name, a page its title)
         if (!$this->preferred_title && $this->pageContent instanceof TemplateContent) {
             $this->preferred_title = $this->pageContent->fallbackTitle();
+        }
+        if (!$this->preferred_title) {
+            $this->preferred_title = $this->pathTitle();
         }
         //still none (a home page without a title of its own): the title of the site - a page always has one
         if (!$this->preferred_title) {
             $this->preferred_title = Spark::Get(Config::SITE_TITLE);
         }
 
+        //no description from the content or the frame (the menu item): the content's own (a dynamic page: its text)
+        if (!$this->description && $this->pageContent instanceof TemplateContent) {
+            $this->description = $this->pageContent->fallbackDescription();
+        }
         //the site default: the SEO settings of the admin (config section 'seo') - a site with a database
         if (!$this->description && Spark::GetBoolean(Config::DB_ENABLED)) {
             $config = ConfigBean::Factory();
             $config->setSection("seo");
             $this->description = (string)$config->get("meta_description");
+        }
+        //still none: the title - a page always has a description
+        if (!trim($this->description)) {
+            $this->description = $this->preferred_title;
         }
     }
 

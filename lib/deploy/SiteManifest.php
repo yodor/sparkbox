@@ -17,7 +17,8 @@
  *       "routes"   => array("news", "faq"),         //Module::AddRoute() - config/routes.php
  *       "settings" => array("DEFAULT_SERVICE_EMAIL" => "info@bookshopbg.com", "StoreConfig::ORDER_EMAIL" => "..."),
  *       "seed"     => array(                        //the content of a new site (written once - keyed, never replaced)
- *           "pages"      => array(array("title" => "Общи условия", "file" => "seed/terms.html", "keywords" => "terms;footer_page")),
+ *           "pages"      => array(array("title" => "Общи условия", "file" => "seed/terms.html", "roles" => array("terms", "footer_page"),
+ *                                     "group" => "Помощ", "css" => "terms_page")),
  *           "menu"       => array(array("title" => "Начало", "link" => "/", "seo_title" => "...", "items" => array(...))),
  *           "categories" => array("Книги" => array("Романи", "Поезия"), "Подаръци"),      //the store face
  *           "config"     => array("seo" => array("meta_description" => "..."), "store_config" => array(...)),
@@ -127,6 +128,9 @@ class SiteManifest
             if (!is_array($page) || trim((string)($page["title"] ?? "")) === "") throw new Exception("manifest seed 'pages': each a title");
             if (isset($page["file"])) SiteManifest::CheckSeedFile((string)$page["file"]);
             else if (!isset($page["content"])) throw new Exception("manifest seed page '{$page["title"]}': a file or a content");
+            $unknown = array_diff(array_keys($page), array("title", "file", "content", "roles", "group", "css"));
+            if (count($unknown) > 0) throw new Exception("manifest seed page '{$page["title"]}': title, file / content, roles, group, css - not " . implode(", ", $unknown));
+            if (isset($page["roles"]) && !is_array($page["roles"]) && !is_string($page["roles"])) throw new Exception("manifest seed page '{$page["title"]}': roles - a list of places");
         }
         $checkMenu = function (array $items) use (&$checkMenu) : void {
             foreach ($items as $item) {

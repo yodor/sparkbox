@@ -5,15 +5,17 @@ include_once("utils/url/DynamicPageURL.php");
 include_once("storage/StorageItem.php");
 include_once("pages/SparkPage.php");
 include_once("templates/Module.php");
+include_once("utils/SEOData.php");
+include_once("forms/SEOInputGroup.php");
 
 /**
  * A dynamic page (?dpID= - /pages/<dpID>/<slug>/): its title, photo and content, and the local menu of its group.
  * A path file of another module can show one page at its own address (the home, /contacts): config data 'dpID'
  * (TemplateConfig::$data) - no canonical redirect to the pages module then.
  *
- * The group of a page: its keywords levels without the last ('footer_page;terms;' → footer_page). The menu lists
- * the visible pages of the group (admin position, then the newest) when there is more than one.
- * Markup: 'column side page_menu <levels>' > 'menu_links' > a.item, and 'column page_data <levels>' > Caption,
+ * The group of a page (page_group - the admin's own): the menu lists the visible pages of the group (admin position,
+ * then the newest) when there is more than one. The CSS classes of the page (css_class) go on both columns.
+ * Markup: 'column side page_menu <classes>' > 'menu_links' > a.item, and 'column page_data <classes>' > Caption,
  * page_photo, summary.
  */
 class DynamicPageContent extends TemplateContent
@@ -29,7 +31,8 @@ class DynamicPageContent extends TemplateContent
         $fixedID = (int)($this->config->data["dpID"] ?? 0);
         $dpID = ($fixedID > 0) ? $fixedID : (int)($_GET["dpID"] ?? 0);
 
-        $query = $this->pages->query($this->pages->key(), "item_title", "content", "keywords", "item_date");
+        $query = $this->pages->query($this->pages->key(), "item_title", "content", "page_group", "css_class", "item_date",
+                                     SEOInputGroup::TITLE, SEOInputGroup::DESCRIPTION);
         $query->stmt->alias("(photo IS NOT NULL)", "have_photo");
         $query->stmt->where()->match($this->pages->key(), $dpID);
         $query->stmt->where()->match("visible", 1);
@@ -56,17 +59,20 @@ class DynamicPageContent extends TemplateContent
             $page?->head()->addCanonicalParameter("dpID", "item_title");
         }
 
-        $this->config->title = $title;
-        $page?->setMetaDescription(Spark::MetaDescription((string)$this->result->get("content"), 150));
+        //the title and the description: the SEO group of the page, else the SEO group of the menu item selecting the
+        //page (the frame), else the page's own title and text (fallbackTitle(), fallbackDescription())
+        $row = $this->result->toArray();
+        $this->config->title = SEOData::Title($row);
+        $description = SEOData::Description($row);
+        if ($description !== "") $page?->setMetaDescription($description);
 
-        $levels = DynamicPagesBean::Levels((string)$this->result->get("keywords"));
-        $css = Spark::AttributeValue(implode(" ", $levels));
+        $css = Spark::AttributeValue(implode(" ", DynamicPagesBean::CssClasses((string)$this->result->get("css_class"))));
 
         $this->cmp = new Container(false);
 
-        $menu = $this->createMenu($levels, $dpID);
+        $menu = $this->createMenu((string)$this->result->get("page_group"), $dpID);
         if ($menu instanceof Container) {
-            $menu->addClassName($css);
+            if ($css !== "") $menu->addClassName($css);
             $this->cmp->items()->append($menu);
         }
 
@@ -103,16 +109,15 @@ class DynamicPageContent extends TemplateContent
 
     /**
      * The local menu of the page group - null without a group or with only this page in it
-     * @param array<string> $levels
+     * @param string $group
      * @param int $dpID
      * @return Container|null
      */
-    protected function createMenu(array $levels, int $dpID) : ?Container
+    protected function createMenu(string $group, int $dpID) : ?Container
     {
-        array_pop($levels);
-        if (count($levels) < 1) return null;
+        if (trim($group) === "") return null;
 
-        $query = $this->pages->groupQuery($levels, true, "item_title");
+        $query = $this->pages->groupQuery($group, true, "item_title");
         $query->stmt->alias("(photo IS NOT NULL)", "have_photo");
         $query->exec();
 
@@ -166,8 +171,27 @@ class DynamicPageContent extends TemplateContent
         return $this->cmp;
     }
 
+    /**
+     * The page's own title - after its SEO title and the menu item's
+     */
+    public function fallbackTitle() : string
+    {
+        return ($this->result instanceof RawResult) ? (string)$this->result->get("item_title") : "";
+    }
+
+    /**
+     * The page's own text - after its SEO description and the menu item's
+     */
+    public function fallbackDescription() : string
+    {
+        return ($this->result instanceof RawResult) ? Spark::MetaDescription((string)$this->result->get("content"), 150) : "";
+    }
+
+    /**
+     * None: the title is the page's SEO title, the menu item's, or its own (fallbackTitle)
+     */
     protected function getContentTitle() : string
     {
-        return "Page";
+        return "";
     }
 }

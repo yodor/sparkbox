@@ -8,17 +8,17 @@
 <marker id="mp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b1fa2"/></marker>
 </defs>
 <text x="24" y="44" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:28px;font-weight:bold;fill:#1f2933" text-anchor="start">SparkBox — anatomy of the page head: title, description, search engine tags</text>
-<text x="24" y="72" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:14px;font-weight:normal;fill:#52606d" text-anchor="start">The first value that is set wins. The content comes first, then the menu, then the site defaults. Green: set in the admin; blue: set in code.</text>
+<text x="24" y="72" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:14px;font-weight:normal;fill:#52606d" text-anchor="start">Set in code: used as it is. Empty: the menu, the content's own, the site defaults - a page always has both. Green: set in the admin; blue: set in code.</text>
 <text x="40" y="118" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:20px;font-weight:bold;fill:#1f2933" text-anchor="start">&lt;title&gt;   —   SparkPage::$preferred_title</text>
 <rect x="40" y="135" width="740" height="190" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
-<text x="52" y="157" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">1. The content (TemplateConfig::title → frame setContent() → setTitle())</text>
-<text x="52" y="177" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the path file:  $config-&gt;title = ...  (else TemplateContent::setup(): tr(getContentTitle()))</text>
-<text x="52" y="194" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the content's code:  $this-&gt;config-&gt;title = ...  /  SparkPage::Instance()-&gt;setTitle(...)</text>
+<text x="52" y="157" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">1. Set in code — used as it is (frame setContent(): applyContentTitle())</text>
+<text x="52" y="177" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">SparkPage::Instance()-&gt;setTitle(...) in the content's initialize() - wins over everything</text>
+<text x="52" y="194" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the path file:  $config-&gt;title = ...   /   the content's code:  $this-&gt;config-&gt;title = ...</text>
 <text x="52" y="211" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  product: its SEO title, else the title rule (productTitle())</text>
 <text x="52" y="228" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  product list: SEO title of the deepest category, the section before it, 'Search results - ...' first</text>
-<text x="52" y="245" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  page, news item: its title  ·  site contents: SEOData::Title($row, name)</text>
-<text x="52" y="262" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">getContentTitle() = "" → no title here (StoreHome, the product lists) → the menu decides</text>
-<text x="52" y="279" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a content that names itself ('Contacts', 'Projects') always wins over the menu</text>
+<text x="52" y="245" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  page: its SEO title  ·  news item: its title</text>
+<text x="52" y="262" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">not set in code: the content's name setup() puts in its config (getContentTitle(): 'Contacts',</text>
+<text x="52" y="279" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  'List') - a default, it comes at step 3</text>
 <line x1="410.0" y1="325" x2="410.0" y2="348" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="40" y="348" width="740" height="95" rx="8" fill="#eaf5ec" stroke="#00796b" stroke-width="1.6"/>
 <text x="52" y="370" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">2. The SEO group of the selected menu item (Content &gt; Menu)</text>
@@ -26,14 +26,14 @@
 <text x="52" y="407" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the store frame and the core frame (SparkSitePage) alike  —  the live bookshop home: the 'home' item</text>
 <text x="52" y="424" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the item is selected by the address of the page (selectActive)</text>
 <line x1="410.0" y1="443" x2="410.0" y2="466" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
-<rect x="40" y="466" width="740" height="78" rx="8" fill="#fdf3e3" stroke="#7b1fa2" stroke-width="1.6"/>
-<text x="52" y="488" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">3. The store frame: the names of the selected menu path</text>
-<text x="52" y="508" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Spark::SiteTitle(path): 'Books :: Novels' (Config::TITLE_PATH_SEPARATOR)</text>
-<text x="52" y="525" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the core frame (SparkSitePage) goes from step 2 straight to step 5</text>
+<rect x="40" y="466" width="740" height="78" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
+<text x="52" y="488" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">3. The content's own — fallbackTitle()</text>
+<text x="52" y="508" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">by default its name (getContentTitle(): 'Контакти', 'Проекти')</text>
+<text x="52" y="525" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">product list: 'All Products'  ·  a page: its title</text>
 <line x1="410.0" y1="544" x2="410.0" y2="567" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
-<rect x="40" y="567" width="740" height="62" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
-<text x="52" y="589" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">4. The content's fallbackTitle()</text>
-<text x="52" y="609" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">product list: 'All Products' (an empty branch: no category, no menu item)</text>
+<rect x="40" y="567" width="740" height="62" rx="8" fill="#fdf3e3" stroke="#7b1fa2" stroke-width="1.6"/>
+<text x="52" y="589" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">4. The store frame: the names of the selected menu path — pathTitle()</text>
+<text x="52" y="609" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Spark::SiteTitle(path): 'Books :: Novels' - a content without a name of its own</text>
 <line x1="410.0" y1="629" x2="410.0" y2="652" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="40" y="652" width="740" height="62" rx="8" fill="#f6e9f3" stroke="#3e4c59" stroke-width="1.6"/>
 <text x="52" y="674" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">5. The site title — Config::SITE_TITLE (the manifest 'title')</text>
@@ -45,31 +45,35 @@
 <text x="52" y="796" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a paged list adds ' | Page N' (AbstractResultView::AppendHeadLinks)</text>
 <text x="820" y="118" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:20px;font-weight:bold;fill:#1f2933" text-anchor="start">&lt;meta name="description"&gt;   —   SparkPage::$description</text>
 <rect x="820" y="135" width="740" height="160" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
-<text x="832" y="157" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">1. The content: SparkPage::Instance()-&gt;setMetaDescription(...)</text>
+<text x="832" y="157" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">1. Set in code: SparkPage::Instance()-&gt;setMetaDescription(...)</text>
 <text x="832" y="177" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">product: its SEO description, else its description, else its title</text>
 <text x="832" y="194" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">product list: SEO description (else description) of the deepest category that has one,</text>
 <text x="832" y="211" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  the section's SEO description over it</text>
-<text x="832" y="228" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">page, news item: its text (Spark::MetaDescription(..., 150))</text>
+<text x="832" y="228" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">page: its SEO description (none: the menu, then its text)  ·  news item: its text</text>
 <text x="832" y="245" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">site contents: SEOData::Description($row, text)</text>
 <line x1="1190.0" y1="295" x2="1190.0" y2="348" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="820" y="348" width="740" height="62" rx="8" fill="#eaf5ec" stroke="#00796b" stroke-width="1.6"/>
 <text x="832" y="370" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">2. The SEO group of the selected menu item (Content &gt; Menu)</text>
 <text x="832" y="390" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the same item as the title (each value on its own)</text>
-<line x1="1190.0" y1="410" x2="1190.0" y2="466" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
-<rect x="820" y="466" width="740" height="62" rx="8" fill="#f6e9f3" stroke="#00796b" stroke-width="1.6"/>
-<text x="832" y="488" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">3. Settings &gt; SEO — the default description</text>
-<text x="832" y="508" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">config section 'seo', meta_description (a site with a database)</text>
-<line x1="1190.0" y1="528" x2="1190.0" y2="567" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
+<line x1="1190.0" y1="410" x2="1190.0" y2="430" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="820" y="430" width="740" height="55" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
+<text x="832" y="452" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">3. The content's fallbackDescription()</text>
+<text x="832" y="472" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a page: its text (Spark::MetaDescription(..., 150))</text>
+<line x1="1190.0" y1="485" x2="1190.0" y2="500" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
+<rect x="820" y="500" width="740" height="55" rx="8" fill="#f6e9f3" stroke="#00796b" stroke-width="1.6"/>
+<text x="832" y="522" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">4. Settings &gt; SEO — the default description</text>
+<text x="832" y="542" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">config section 'seo', meta_description (a site with a database)</text>
+<line x1="1190.0" y1="555" x2="1190.0" y2="567" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="820" y="567" width="740" height="78" rx="8" fill="#ffffff" stroke="#c0392b" stroke-width="1.6"/>
 <text x="832" y="589" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">&lt;meta name="description"&gt;  (SparkPage::headFinalize)</text>
-<text x="832" y="609" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Spark::MetaDescription(text, 160): plain text, cut at a space</text>
-<text x="832" y="626" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the store frame copies it: og:description, twitter:description</text>
+<text x="832" y="609" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">5. still none: the title - a page always has a description</text>
+<text x="832" y="626" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Spark::MetaDescription(text, 160): plain text, cut at a space; the store frame: og:description</text>
 <rect x="820" y="668" width="740" height="147" rx="8" fill="#ffffff" stroke="#3e4c59" stroke-width="1.6"/>
 <text x="832" y="690" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">The heading is not the title</text>
 <text x="832" y="710" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">&lt;h1&gt; = the names (category, section, product, page title)</text>
 <text x="832" y="727" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">&lt;title&gt; = the SEO titles of the same things</text>
 <text x="832" y="744" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">SEO title / description inputs: SEOInputGroup::AddTo(form) — products, categories,</text>
-<text x="832" y="761" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  sections (store), menu items (core), a site's own editors (saturnosoft projects)</text>
+<text x="832" y="761" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  sections (store), menu items, dynamic pages (core), a site's own editors (projects)</text>
 <text x="832" y="778" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  read back with SEOData::Title() / SEOData::Description()</text>
 <text x="40" y="860" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:20px;font-weight:bold;fill:#1f2933" text-anchor="start">The other search engine parts of a page</text>
 <rect x="40" y="880" width="365" height="215" rx="8" fill="#f6e9f3" stroke="#3e4c59" stroke-width="1.6"/>
@@ -115,13 +119,13 @@
 <text x="52" y="1182" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Content &gt; Menu — an item's SEO group: the title and description of the pages it selects</text>
 <text x="52" y="1199" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  (the home page of the store: the 'home' item)</text>
 <text x="52" y="1216" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Settings &gt; SEO — the default description of every page that sets none</text>
-<text x="52" y="1233" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Store &gt; Products / Categories / Sections — their SEO group</text>
+<text x="52" y="1233" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Content &gt; Pages, Store &gt; Products / Categories / Sections — their SEO group</text>
 <text x="52" y="1250" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Settings &gt; Marketing — GA4, Google Ads, Meta pixel (not the head tags above)</text>
 <rect x="810" y="1140" width="750" height="125" rx="8" fill="#e8eef7" stroke="#1e88e5" stroke-width="1.6"/>
 <text x="822" y="1162" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">In code (blue)</text>
 <text x="822" y="1182" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a path file: $config-&gt;title — a fixed title for the path</text>
-<text x="822" y="1199" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a content: $this-&gt;config-&gt;title / setMetaDescription() in initialize()</text>
-<text x="822" y="1216" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  return "" from getContentTitle() to leave the title to the menu</text>
+<text x="822" y="1199" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a content: setTitle() / setMetaDescription() in initialize() - used as it is</text>
+<text x="822" y="1216" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  its name (getContentTitle()) is a default: the menu's SEO group wins over it</text>
 <text x="822" y="1233" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a frame: applyTitleDescription() — the menu step and the defaults</text>
 <text x="822" y="1250" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">the manifest: the site title (Config::SITE_TITLE) and the host (robots.txt)</text>
 <text x="40" y="1295" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Code: pages/SparkPage.php (applyTitleDescription, headFinalize) · pages/SparkSitePage.php · store/pages/StorePage.php · utils/menu/MenuItemList.php (seoTitleDescription) · utils/SEOData.php · forms/SEOInputGroup.php</text>

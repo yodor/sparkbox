@@ -67,7 +67,19 @@ abstract class TemplateContent extends SparkObject implements IRequestProcessor
 
         if (!$config->title) {
             $config->title = tr($this->getContentTitle());
+            $this->defaultTitle = $config->title;
         }
+    }
+
+    /**
+     * The name of the content put in its config by setup() ('' when the path file set the title) - a default, not a
+     * title set in code: the public frames leave the page title to the menu and the fallbacks then (applyContentTitle())
+     */
+    protected string $defaultTitle = "";
+
+    public function defaultTitle() : string
+    {
+        return $this->defaultTitle;
     }
 
     /**
@@ -99,11 +111,21 @@ abstract class TemplateContent extends SparkObject implements IRequestProcessor
     }
 
     /**
-     * The title of the page when neither the content nor the frame set one (ex. the selected menu item) -
-     * none by default
+     * The title of the page when neither the content's code nor the frame set one (the selected menu item) - before
+     * the site title: the name of the content by default ('Contacts' - getContentTitle())
      * @return string
      */
     public function fallbackTitle(): string
+    {
+        return $this->defaultTitle;
+    }
+
+    /**
+     * The description of the page when neither the content nor the menu item selecting it set one - before the
+     * default of Settings > SEO; none by default (a dynamic page: its text)
+     * @return string
+     */
+    public function fallbackDescription(): string
     {
         return "";
     }
