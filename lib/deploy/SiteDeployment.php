@@ -1,4 +1,5 @@
 <?php
+include_once("deploy/SiteManifest.php");
 
 /**
  * The deployment of a site of the core layer: a new site in an empty folder (create) or the SparkBox part of an
@@ -12,6 +13,9 @@
  * the init.php of its modules), css/site.css (the site layer), robots.txt, .gitignore, the links of the public files
  * (sparkfront); with --db the database is enabled and --admin creates the root administrator (userID 1 - it can not
  * be deleted, suspended or limited).
+ *
+ * adopt: the manifest of an existing site (config/manifest.php - SiteManifest) read from its config files and site
+ * init - shown, or written with --write.
  *
  * update: the SparkBox part of an existing root - the .htaccess block (the site's own lines stay), the front
  * controller, config/routes.php from the module links when there is none, the module links removed
@@ -44,6 +48,8 @@ class SiteDeployment
     public bool $write = false;
     public bool $removeLinks = false;
     public bool $force = false;
+    //adopt: write the manifest of an existing site from its files
+    public bool $adopt = false;
 
     protected int $changes = 0;
     protected int $warnings = 0;
@@ -70,7 +76,9 @@ class SiteDeployment
             . "        [--timezone=Europe/Sofia] [--sparkbox=<path>] [--app=<path>]\n"
             . "      a new site in an empty (or new) folder - the database name is also its user\n"
             . "  php $tool --update --folder=<site root> [--write] [--remove-links] [--force] [--sparkbox=<path>] [--app=<path>]\n"
-            . "      the SparkBox part of an existing site root again - a dry run without --write\n";
+            . "      the SparkBox part of an existing site root again - a dry run without --write\n"
+            . "  php $tool --adopt --folder=<site root> [--write] [--force]\n"
+            . "      the manifest of an existing site (" . SiteManifest::FILE . ") from its files - shown, written with --write\n";
     }
 
     /**
@@ -88,7 +96,8 @@ class SiteDeployment
             $this->argument($name, $value);
         }
         if ($this->folder === "") throw new Exception("--folder is required");
-        if (!$this->update && trim($this->title) === "") throw new Exception("--title is required");
+        if ($this->update && $this->adopt) throw new Exception("--update or --adopt, not both");
+        if (!$this->update && !$this->adopt && trim($this->title) === "") throw new Exception("--title is required");
         if ($this->adminEmail !== "" && $this->dbName === "") throw new Exception("--admin needs --db (the administrators are in the database)");
     }
 
@@ -132,6 +141,7 @@ class SiteDeployment
             case "write": $this->write = true; break;
             case "remove-links": $this->removeLinks = true; break;
             case "force": $this->force = true; break;
+            case "adopt": $this->adopt = true; break;
             default: throw new Exception("Unknown argument: --$name");
         }
     }
@@ -143,6 +153,7 @@ class SiteDeployment
     public function run() : bool
     {
         try {
+            if ($this->adopt) return $this->adoptSite();
             return $this->update ? $this->updateSite() : $this->createSite();
         }
         catch (Exception $e) {
@@ -392,6 +403,104 @@ class SiteDeployment
         return "/*\n * The css of the site - the site layer: it wins over the core and the store. The theme '$this->theme' gives the\n"
             . " * tokens (sparkfront/css/themes/$this->theme.css); set the ones this site changes here.\n */\n"
             . "@layer site {\n\n:root {\n    /* --theme-accent: #b9b3a3; */\n}\n\n}\n";
+    }
+
+    //adopt ------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The faces this tool builds - the store adds 'store' (a later face: a preset of the layers, e.g. blog, news)
+     * @return array<string>
+     */
+    protected function faces() : array
+    {
+        return array("core");
+    }
+
+    /**
+     * The face of an existing site from its files
+     */
+    protected function siteFace(string $root) : string
+    {
+        return str_contains(SiteManifest::Source("$root/config/include.php"), "sparkstore.php") ? "store" : "core";
+    }
+
+    /**
+     * The manifest of an existing site from its files - shown, or written to config/manifest.php with --write
+     * @throws Exception
+     */
+    protected function adoptSite() : bool
+    {
+        if (!is_dir($this->folder)) throw new Exception("'$this->folder' is not a folder");
+        $root = (string)realpath($this->folder);
+        $face = $this->siteFace($root);
+        if (!in_array($face, $this->faces(), true)) {
+            throw new Exception("'$root' is a $face site - adopt it with the tool of its layer (" . (($face === "store") ? "sparkstore" : $face) . "/tools/deploy.php)");
+        }
+
+        $notes = array();
+        $manifest = new SiteManifest();
+        $manifest->face = $face;
+        $this->readManifest($root, $manifest, $notes);
+        $manifest->validate();
+
+        $file = $root . "/" . SiteManifest::FILE;
+        $php = $manifest->toPHP($this->layer() . "/tools/deploy.php --adopt");
+        $this->say("Site: $root - the $face face" . ($this->write ? "" : "   (shown only; --write to save " . SiteManifest::FILE . ")"));
+        $this->say("");
+        echo $php;
+        if (count($notes) > 0) {
+            $this->say("\nNot in the manifest:");
+            foreach ($notes as $note) $this->say("  - $note");
+        }
+        if (!$this->write) return true;
+        if (is_file($file) && !$this->force) throw new Exception(SiteManifest::FILE . " exists - --force to replace it");
+        if (is_file($file)) copy($file, $file . ".before-deploy");
+        if (file_put_contents($file, $php) === false) throw new Exception("Unable to write $file");
+        $this->say("\nWritten: $file");
+        return true;
+    }
+
+    /**
+     * Read the description of a site from its files into the manifest - a layer reads its own files after this
+     * @param string $root
+     * @param SiteManifest $manifest
+     * @param array $notes what was not taken (secrets, values that are not literal)
+     * @return void
+     */
+    protected function readManifest(string $root, SiteManifest $manifest, array &$notes) : void
+    {
+        $settings = SiteManifest::ReadSettings("$root/config/settings.php", $notes);
+        $manifest->title = (string)($settings["Config::SITE_TITLE"] ?? "");
+        if (isset($settings["Config::DEFAULT_LOCALE"])) $manifest->locale = strtolower((string)$settings["Config::DEFAULT_LOCALE"]);
+        $this->takeSettings($manifest, $settings, $notes);
+
+        $manifest->features = SiteManifest::ReadCallArguments("$root/config/include.php", "Features::Enable");
+        $manifest->routes = SiteManifest::ReadCallArguments("$root/config/routes.php", "Module::AddRoute");
+
+        //the canonical host: the sitemap line of robots.txt
+        if (preg_match("#^Sitemap:\s*https?://([^/\s]+)#mi", is_file("$root/robots.txt") ? (string)file_get_contents("$root/robots.txt") : "", $m)) {
+            $manifest->host = strtolower($m[1]);
+        }
+        else {
+            $notes[] = "the host - robots.txt has no Sitemap line";
+        }
+    }
+
+    /**
+     * The settings read from a file into the manifest: the lifted ones out, the secrets out (noted);
+     * 'Config::NAME' as 'NAME', the other classes with their name ('StoreConfig::NAME')
+     */
+    protected function takeSettings(SiteManifest $manifest, array $settings, array &$notes) : void
+    {
+        foreach ($settings as $name => $value) {
+            if (in_array($name, SiteManifest::LIFTED, true)) continue;
+            [$class, $constant] = explode("::", $name, 2);
+            if (SiteManifest::IsSecret($constant)) {
+                $notes[] = "$name - a secret, it stays in the settings file";
+                continue;
+            }
+            $manifest->settings[($class === "Config") ? $constant : $name] = $value;
+        }
     }
 
     //the database ----------------------------------------------------------------------------------------------------
