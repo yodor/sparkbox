@@ -61,7 +61,7 @@ function codeTexts(string $folder) : array
     $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS));
     foreach ($iterator as $file) {
         $path = $file->getPathname();
-        if (str_contains($path, "/PHPMailer/") || str_contains($path, "/lang/") || str_contains($path, "/tiny_mce/")) continue;
+        if (str_contains($path, "/PHPMailer/") || str_contains($path, "/lang/")) continue;
         //the features are layers of their own
         if (str_contains($path, "/store/features/") && !str_contains($folder, "/store/features/")) continue;
         if (preg_match("/\\.js$/", $path) && !preg_match("/\\.min\\.js$/", $path)) {

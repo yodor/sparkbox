@@ -4,6 +4,7 @@ include_once("templates/TemplateBeanContent.php");
 include_once("beans/ConfigBean.php");
 include_once("forms/processors/ConfigFormProcessor.php");
 include_once("forms/renderers/FormRenderer.php");
+include_once("components/SubmitShortcutScript.php");
 
 class ConfigEditor extends TemplateBeanContent
 {
@@ -48,8 +49,10 @@ class ConfigEditor extends TemplateBeanContent
 
     public function initialize(): void
     {
-        // TODO: Implement initialize() method.
         $this->cmp = new FormRenderer($this->form);
+
+        //Ctrl+S / Cmd+S saves
+        new SubmitShortcutScript($this->form->getName());
     }
 
     public function setForm(InputForm $form): void

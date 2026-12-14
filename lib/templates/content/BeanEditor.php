@@ -3,6 +3,7 @@ include_once("templates/BeanConfig.php");
 include_once("templates/TemplateBeanContent.php");
 include_once("components/BeanFormEditor.php");
 include_once("templates/Template.php");
+include_once("components/SubmitShortcutScript.php");
 /**
  * If request condition is BeanKeyCondition will use it to set where filter on the view bean and add field to the transactor
  * Class BeanEditorPage
@@ -59,6 +60,9 @@ class BeanEditor extends TemplateBeanContent
     public function initialize(): void
     {
         $this->cmp = new BeanFormEditor($this->bean, $this->form);
+
+        //Ctrl+S / Cmd+S saves
+        new SubmitShortcutScript($this->form->getName());
 
         $transactor = $this->editor()->getTransactor();
 

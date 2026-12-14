@@ -3,7 +3,8 @@ include_once("components/InlineScript.php");
 
 /**
  * Ctrl+S (Cmd+S on a Mac) submits the form '$formName' of the page (its SubmitForm button) instead of saving the page
- * - the admin editors
+ * - every admin editor (BeanEditor, ConfigEditor). The key is matched by its place (code "KeyS") too: with a Cyrillic
+ * layout the typed letter (key) is "с", not "s". AltGr (Ctrl+Alt on Windows) types letters, so Alt is left alone.
  */
 class SubmitShortcutScript extends InlineScript implements IPageComponent
 {
@@ -21,7 +22,7 @@ class SubmitShortcutScript extends InlineScript implements IPageComponent
         $code = <<<JS
 document.addEventListener("keydown", function(e) {
     const modifier = /Mac/.test(window.navigator.platform) ? e.metaKey : e.ctrlKey;
-    if (!modifier || e.key.toLowerCase() !== "s") return;
+    if (!modifier || e.altKey || (e.code !== "KeyS" && e.key.toLowerCase() !== "s")) return;
     const form = document.forms[$name];
     if (!form || !form.SubmitForm) return;
     e.preventDefault();
