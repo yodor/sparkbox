@@ -58,7 +58,7 @@ class MCETextArea extends TextArea
             onPageLoad(function () {
                 let mce = new MCETextArea();
                 mce.setName("<?php echo $this->dataInput->getName();?>");
-                mce.setValidElements(<?php echo json_encode(InputSanitizer::EditorElements(), JSON_HEX_TAG | JSON_HEX_AMP);?>);
+                mce.setValidElements(<?php echo Spark::ScriptValue(InputSanitizer::EditorElements());?>);
                 mce.initialize();
             });
         </script>

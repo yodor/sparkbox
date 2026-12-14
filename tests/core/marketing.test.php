@@ -59,7 +59,7 @@ test("marketing: Analytics and Ads - one gtag.js, a config for each, the any pag
         assertTrue(Marketing::Enabled());
         assertSame(1, substr_count($html, "googletagmanager.com/gtag/js"), "one gtag.js");
         assertTrue(str_contains($html, "gtag/js?id=AW-111"), "loaded with the Ads ID");
-        foreach (array("G-TEST123", json_encode("AW-111/any"), "fbq") as $part) assertTrue(str_contains($html, $part), "$part missing");
+        foreach (array("G-TEST123", Spark::ScriptValue("AW-111/any"), "fbq") as $part) assertTrue(str_contains($html, $part), "$part missing");
         assertTrue(Marketing::Conversion(GTMConvParam::CONTACT_REQUEST) instanceof GTMConversionCommand, "the contact conversion");
         assertTrue(is_null(Marketing::Conversion(GTMConvParam::CART_ADD)), "no conversion when not set");
 

@@ -680,6 +680,22 @@ final class Spark {
         return htmlspecialchars($value, ENT_QUOTES | ENT_HTML5, "UTF-8", $doubleEncode);
     }
 
+    /**
+     * '$value' as a JavaScript literal (JSON) for code written into the page - an inline <script>, an onclick=""
+     * attribute: '<', '>', '&' and both quotes come out as \u003C, \u003E, \u0026, \u0027, \u0022 - a text holding
+     * '</script>' or a quote cannot end the script or the attribute. Letters (Cyrillic) and '/' stay as they are.
+     * A value that cannot be encoded (broken UTF-8, a resource) throws - JsonException - instead of writing 'false'.
+     *
+     * @param mixed $value a string, number, boolean, null or an array / JsonSerializable of them
+     * @return string the literal - quoted for a string ("name"), as it is for a number ...
+     * @throws JsonException
+     */
+    final static public function ScriptValue(mixed $value) : string
+    {
+        return json_encode($value, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT |
+                                   JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    }
+
     final static public function AttributeName(string $name) : string
     {
         return preg_replace('/[^\w\-:]/', '', $name);

@@ -98,9 +98,7 @@ class GTMCommand extends InlineScript implements JsonSerializable
         }
 
         // Map each argument to its JSON-encoded string representation
-        $encodedArguments = array_map(function ($argument) {
-            return json_encode($argument);
-        }, $arguments);
+        $encodedArguments = array_map(fn($argument) => Spark::ScriptValue($argument), $arguments);
 
         // Join arguments with a comma and space for the final JS call
         $jsArguments = implode(', ', $encodedArguments);

@@ -14,7 +14,7 @@ class SessionAlertScript extends InlineScript implements IPageComponent
         Session::ClearAlert();
 
         if ($alert) {
-            $alert = json_encode($alert);
+            $alert = Spark::ScriptValue($alert);
             $this->setCode("showAlert($alert)");
         }
         else {

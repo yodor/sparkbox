@@ -39,3 +39,11 @@ test("Spark::AttributeValue: an entity kept by default, escaped again with doubl
     assertSame("a &amp; b &lt;", Spark::AttributeValue("a &amp; b <"));
     assertSame("a &amp;amp; b", Spark::AttributeValue("a &amp; b", true));
 });
+
+test("Spark::ScriptValue: a JavaScript literal no text can break out of - script end, quotes, &; letters and '/' kept", function () {
+    assertSame('"\u003C/script\u003E\u003Cb\u003E \u0022a\u0027 \u0026 Книги/Подаръци"', Spark::ScriptValue("</script><b> \"a' & Книги/Подаръци"));
+    assertSame('{"name":"Form","n":3,"on":true,"none":null}', Spark::ScriptValue(["name" => "Form", "n" => 3, "on" => true, "none" => null]));
+    $thrown = false;
+    try { Spark::ScriptValue("\xB1\x31"); } catch (JsonException $e) { $thrown = true; }
+    assertSame(true, $thrown, "broken UTF-8 throws");
+});

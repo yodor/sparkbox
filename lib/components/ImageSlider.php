@@ -329,8 +329,8 @@ class ImageSlider extends Container implements IPhotoRenderer
 
         if (count($this->images) < 2) return;
 
-        $name = json_encode($this->getName());
-        $options = json_encode(array(
+        $name = Spark::ScriptValue($this->getName());
+        $options = Spark::ScriptValue(array(
             "effect" => $this->effect->value,
             "autoplay" => $this->autoplay,
             "delay" => $this->autoplayDelay,

@@ -302,7 +302,7 @@ class HTMLHead extends Container implements IObserver
 
         //the files of the bundles - a fragment does not load them again (ContentFragment)
         $list = new Script();
-        $list->setCode("(document.Spark = document.Spark || {}).bundled = " . json_encode($this->bundled, JSON_UNESCAPED_SLASHES) . ";");
+        $list->setCode("(document.Spark = document.Spark || {}).bundled = " . Spark::ScriptValue($this->bundled) . ";");
         $list->render();
 
         $this->renderTexts();
@@ -315,7 +315,7 @@ class HTMLHead extends Container implements IObserver
     {
         if (count($this->texts) === 0) return;
         $script = new Script();
-        $script->setCode("(document.Spark = document.Spark || {}).texts = " . json_encode($this->texts, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) . ";");
+        $script->setCode("(document.Spark = document.Spark || {}).texts = " . Spark::ScriptValue($this->texts) . ";");
         $script->render();
     }
 

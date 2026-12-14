@@ -18,7 +18,7 @@ class SubmitShortcutScript extends InlineScript implements IPageComponent
 
     protected function finalize() : void
     {
-        $name = json_encode($this->formName, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP);
+        $name = Spark::ScriptValue($this->formName);
         $code = <<<JS
 document.addEventListener("keydown", function(e) {
     const modifier = /Mac/.test(window.navigator.platform) ? e.metaKey : e.ctrlKey;

@@ -144,7 +144,7 @@ class OptionFinder extends Container
     public function finishRender(): void
     {
         parent::finishRender();
-        $name = json_encode($this->getName());
+        $name = Spark::ScriptValue($this->getName());
         $script = new InlineScript(true);
         $script->setCode("OptionFinder.Start($name);");
         $script->render();

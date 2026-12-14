@@ -242,7 +242,7 @@ class NestedSetTreeView extends Component implements IDataIteratorRenderer
         parent::render();
 
         $script = new InlineScript(true);
-        $name = json_encode($this->getName());
+        $name = Spark::ScriptValue($this->getName());
         $selectedID = $this->getSelectedID();
         $script->setCode(<<<JS
         let tree_view = new TreeView();
