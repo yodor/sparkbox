@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("forms/processors/IFormProcessor.php");
 include_once("beans/IBeanEditor.php");
 include_once("utils/SessionData.php");
@@ -197,7 +198,7 @@ class FormProcessor implements IFormProcessor, IBeanEditor
             }
             Debug::ErrorLog("STATUS_ERROR - Form '{$form->getName()}' - error found in DataInput(s): ", $error_inputs);
 
-            throw new Exception("Please make input in all required fields");
+            throw new Exception(tr("Please make input in all required fields"));
 
         }
         else {

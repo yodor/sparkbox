@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -12,7 +13,7 @@ class URLValidator implements IInputValidator
         $result = filter_var($value, FILTER_VALIDATE_URL);
 
         if (!$result && $input->isRequired()) {
-            throw new Exception("URL Requred");
+            throw new Exception(tr("URL required"));
         }
 
 

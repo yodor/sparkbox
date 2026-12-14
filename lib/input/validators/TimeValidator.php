@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -32,11 +33,11 @@ class TimeValidator implements IInputValidator
     {
 
         if ($hour < 0 || $hour > 23) {
-            throw new Exception("Incorrect time: hour");
+            throw new Exception(tr("Incorrect time: hour"));
         }
 
         if ($minute < 0 || $minute > 59) {
-            throw new Exception("Incorrect time: minute");
+            throw new Exception(tr("Incorrect time: minute"));
 
         }
 
@@ -48,7 +49,7 @@ class TimeValidator implements IInputValidator
         $pieces = explode(":", $input->getValue());
 
         if (count($pieces) != 2) {
-            throw new Exception("Incorrect time");
+            throw new Exception(tr("Incorrect time"));
 
         }
 

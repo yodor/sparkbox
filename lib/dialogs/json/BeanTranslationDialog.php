@@ -9,7 +9,7 @@ class BeanTranslatorInit extends InlineScript implements IPageComponent
     {
         $this->enableOnPageLoad();
 
-        $alertText = tr("Please submit the form to enable translation");
+        $alertText = Spark::ScriptValue(tr("Please submit the form to enable translation"));
 
         $code = <<<JS
 const beanDialog = new BeanTranslationDialog();
@@ -20,7 +20,7 @@ document.querySelectorAll("[action='TranslateBeanField']").forEach((element) => 
     element.addEventListener("click", (event)=>{
         let editID = document.querySelector(".BeanFormEditor").getAttribute("editID");
         if (editID<1) {
-            showAlert("$alertText");
+            showAlert($alertText);
             return;
         }
         beanDialog.show(element.getAttribute("field"), false);

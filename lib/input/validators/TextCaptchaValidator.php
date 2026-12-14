@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -26,7 +27,7 @@ class TextCaptchaValidator implements IInputValidator
         }
         else {
 
-            throw new Exception("Incorrect result");
+            throw new Exception(tr("Incorrect result"));
         }
 
 

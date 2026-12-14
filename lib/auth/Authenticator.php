@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("auth/PasswordHash.php");
 include_once("auth/AuthContext.php");
 include_once("auth/AuthToken.php");
@@ -324,7 +325,7 @@ abstract class Authenticator
 
             $context = $auth->authorize($user_data);
             if (!$context) {
-                throw new Exception("This resource is protected. Please login first.");
+                throw new Exception(tr("This resource is protected. Please login first."));
             }
             Debug::ErrorLog("Authorization success");
             return $context;
@@ -332,7 +333,7 @@ abstract class Authenticator
         }
         catch (Exception $e) {
             Debug::ErrorLog("Authorization failed: " . $e->getMessage());
-            throw new Exception("Authorization failed: ".$e->getMessage());
+            throw new Exception(tr("Authorization failed") . ": " . $e->getMessage());
         }
 
     }

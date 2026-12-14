@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 
 class ArrayInputValidator implements IInputValidator
@@ -30,7 +31,7 @@ class ArrayInputValidator implements IInputValidator
 
         if (!is_array($values_array) || count($values_array) < 1) {
             if ($input->isRequired()) {
-                throw new Exception("Input value(s) for this collection");
+                throw new Exception(tr("Input value(s) for this collection"));
             }
         }
 

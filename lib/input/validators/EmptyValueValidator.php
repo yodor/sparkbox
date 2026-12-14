@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -15,12 +16,12 @@ class EmptyValueValidator implements IInputValidator
 
         //checkbox and radio have array as value
         if (is_array($value)) {
-            if (count($value) < 1) throw new Exception("Value required");
+            if (count($value) < 1) throw new Exception(tr("Value required"));
 
         }
         else {
             if (strlen(trim($value)) == 0) {
-                throw new Exception("Input value");
+                throw new Exception(tr("Input value"));
             }
         }
 

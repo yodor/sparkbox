@@ -15,6 +15,7 @@ class InputPositionResponderScript extends InlineScript implements IPageComponen
     {
         $this->enableOnPageLoad();
 
+        $alertText = Spark::ScriptValue(tr("Incorrect position"));
         $code = <<<JS
 let input_position = new InputMessageDialog();
 input_position.buttonAction = function(action) {
@@ -28,7 +29,7 @@ input_position.buttonAction = function(action) {
             window.location.href = url.href;
         }
         else {
-            showAlert("Incorrect position");
+            showAlert($alertText);
         }
 
     } 
@@ -100,7 +101,7 @@ class ChangePositionResponder extends RequestResponder
             $this->position = (int)$this->url->get("position")->value();
 
             if ($this->position < 1) {
-                Session::SetAlert("Incorrect position specified");
+                Session::SetAlert(tr("Incorrect position"));
             }
         }
 

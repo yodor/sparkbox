@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/UploadDataValidator.php");
 
 // include_once("dbdriver/DBDriver.php");
@@ -52,7 +53,7 @@ class ChunkedFileUploadValidator extends UploadDataValidator
         if (!$input->isRequired()) return;
 
         if (!$input->getForm() || $input->getForm()->getEditID() < 1) {
-            throw new Exception("No file uploaded");
+            throw new Exception(tr("No file uploaded"));
         }
 
     }

@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/DataInput.php");
 include_once("input/validators/IInputValidator.php");
 
@@ -21,11 +22,11 @@ class SimplePhoneValidator implements IInputValidator
         $value = $input->getValue();
 
         if (strlen(trim($value)) == 0 && $input->isRequired()) {
-            throw new Exception("Input numeric value");
+            throw new Exception(tr("Input numeric value"));
         }
         $value = str_replace(" ", "", $value);
 
-        if (!preg_match("/^\+?\d+$/",  $value)) throw new Exception("Input numeric value");
+        if (!preg_match("/^\+?\d+$/",  $value)) throw new Exception(tr("Input numeric value"));
 
     }
 

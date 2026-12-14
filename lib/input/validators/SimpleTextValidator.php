@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 
 class SimpleTextValidator implements IInputValidator
@@ -15,7 +16,7 @@ class SimpleTextValidator implements IInputValidator
         $value = (string)$input->getValue();
 
         if (strcmp($value, Spark::AttributeValue($value)) !== 0) {
-            throw new Exception("Only letters and space accepted here");
+            throw new Exception(tr("Only letters and space accepted here"));
         }
 
     }

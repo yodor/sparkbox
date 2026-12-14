@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/DataInput.php");
 include_once("input/validators/IInputValidator.php");
 
@@ -15,7 +16,7 @@ class PhoneValidator implements IInputValidator
         $pieces = explode("|", $input->getValue());
 
         if (count($pieces) != 3) {
-            throw new Exception("Incorrect phone");
+            throw new Exception(tr("Incorrect phone"));
 
         }
 

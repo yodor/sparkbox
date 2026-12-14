@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -46,27 +47,27 @@ class DateValidator implements IInputValidator
     {
 
         if ($year < 1) {
-            throw new Exception("Incorrect Date: Year");
+            throw new Exception(tr("Incorrect date: year"));
         }
 
         if ($month < 1 || $month > 12) {
-            throw new Exception("Incorrect Date: Month");
+            throw new Exception(tr("Incorrect date: month"));
 
         }
 
         if ($day < 1 || $day > 31) {
-            throw new Exception("Incorrect Date: Day");
+            throw new Exception(tr("Incorrect date: day"));
         }
 
         $days_in_month = date("t", strtotime($year . "-" . $month . "-" . "01"));
 
         if ($day > $days_in_month) {
-            throw new Exception("Incorrect Date: Day > $days_in_month");
+            throw new Exception(tr("Incorrect date: the month has %s days", (int)$days_in_month));
         }
 
         $u_date = strtotime($year . "-" . $month . "-" . $day);
         if ($u_date === FALSE) {
-            throw new Exception("Incorrect Date");
+            throw new Exception(tr("Incorrect date"));
         }
 
     }
@@ -77,7 +78,7 @@ class DateValidator implements IInputValidator
         $pieces = explode("-", $input->getValue());
 
         if (count($pieces) != 3) {
-            throw new Exception("Incorrect date (date format)");
+            throw new Exception(tr("Incorrect date format"));
         }
 
         $year = $pieces[0];

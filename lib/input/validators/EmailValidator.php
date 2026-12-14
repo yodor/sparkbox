@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 
 class EmailValidator implements IInputValidator
@@ -18,17 +19,17 @@ class EmailValidator implements IInputValidator
 
         $value = trim($input->getValue());
 
-        if (strlen($value) == 0) throw new Exception("Input value");
+        if (strlen($value) == 0) throw new Exception(tr("Input value"));
 
         if (filter_var($value, FILTER_VALIDATE_EMAIL) === FALSE) {
-            throw new Exception("Incorrect email syntax");
+            throw new Exception(tr("Incorrect email syntax"));
         }
 
         if ($this->domain_check_enabled) {
 
             list($username, $domain) = explode('@', $value);
 
-            if (!$this->checkMX($domain)) throw new Exception("Unrecognized email domain");
+            if (!$this->checkMX($domain)) throw new Exception(tr("Unrecognized email domain"));
 
         }
 

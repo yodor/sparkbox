@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/UploadDataValidator.php");
 include_once("storage/ImageStorageObject.php");
 
@@ -27,7 +28,7 @@ class ImageUploadValidator extends UploadDataValidator
     {
         foreach ($accept_mimes as $mime) {
             $validMime = ImageType::tryFrom($mime);
-            if ($validMime === null) throw new Exception("Unsupported mime: " . $mime);
+            if ($validMime === null) throw new Exception(tr("Unsupported image type: %s", $mime));
         }
         $this->accept_mimes = $accept_mimes;
     }

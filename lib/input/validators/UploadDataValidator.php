@@ -1,4 +1,5 @@
 <?php
+include_once("utils/language.php");
 include_once("input/validators/IInputValidator.php");
 include_once("input/DataInput.php");
 
@@ -93,7 +94,7 @@ abstract class UploadDataValidator implements IInputValidator
             Debug::ErrorLog("FileStorageObject is empty ...");
             if ($input->isRequired()) {
                 if (!$input->getForm() || $input->getForm()->getEditID() < 1) {
-                    throw new Exception("No file uploaded");
+                    throw new Exception(tr("No file uploaded"));
                 }
             }
         }
