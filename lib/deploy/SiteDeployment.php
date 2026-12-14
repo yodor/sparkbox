@@ -22,6 +22,11 @@ include_once("deploy/SiteManifest.php");
  * adopt: the manifest of an existing site (config/manifest.php - SiteManifest) read from its config files and site
  * init - shown, or written with --write.
  *
+ * install: a site from its own repository - a checkout of it (class/, css/, config/manifest.php ...) on a new server:
+ * only what the repository does not hold is written - the missing files (config/dbconfig.php ...), the paths of
+ * this server (the .htaccess block), the links, the manifest blocks, the tables (also of the site's own beans), the
+ * root administrator, the seed. A file of the checkout is never replaced, only its marked blocks.
+ *
  * update: the SparkBox part of an existing root - the .htaccess block (the site's own lines stay), the front
  * controller, config/routes.php from the module links when there is none, the module links removed
  * (--remove-links), the public file links. A dry run unless --write.
@@ -59,6 +64,8 @@ class SiteDeployment
     public bool $check = false;
     //seed: the content of the manifest's seed into an existing site (what is there stays)
     public bool $seed = false;
+    //install: a site from a checkout of its repository (its config/manifest.php)
+    public bool $install = false;
     //a new site from this manifest file
     public string $manifestFile = "";
     protected ?SiteManifest $manifest = null;
@@ -95,6 +102,9 @@ class SiteDeployment
             . "      the SparkBox part of an existing site root again - a dry run without --write\n"
             . "  php $tool --manifest=<file> --folder=<empty folder> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
             . "      a new site from a manifest (title, locale, features, routes, settings ...) - kept as " . SiteManifest::FILE . "\n"
+            . "  php $tool --install --folder=<checkout> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
+            . "      a site from a checkout of its repository (" . SiteManifest::FILE . "): only what the repository does not\n"
+            . "      hold - the missing files, the paths of this server, the links, the tables, the administrator, the seed\n"
             . "  php $tool --seed --folder=<site root>\n"
             . "      the content of the manifest's seed (pages, menu, categories, config) - what is there already stays\n"
             . "  php $tool --check --folder=<site root>\n"
@@ -118,9 +128,10 @@ class SiteDeployment
             $this->argument($name, $value);
         }
         if ($this->folder === "") throw new Exception("--folder is required");
-        if ((int)$this->update + (int)$this->adopt + (int)$this->check + (int)$this->seed > 1) throw new Exception("one of --update, --adopt, --check, --seed");
+        if ((int)$this->update + (int)$this->adopt + (int)$this->check + (int)$this->seed + (int)$this->install > 1) throw new Exception("one of --update, --adopt, --check, --seed, --install");
+        if ($this->install && count($this->described) > 0) throw new Exception("--" . implode(", --", $this->described) . ": in the checkout's " . SiteManifest::FILE . ", not on the command line");
         if ($this->manifestFile !== "") {
-            if ($this->update || $this->adopt || $this->check || $this->seed) throw new Exception("--manifest is for a new site - --update and --check read the site's own " . SiteManifest::FILE);
+            if ($this->update || $this->adopt || $this->check || $this->seed || $this->install) throw new Exception("--manifest is for a new site - --update and --check read the site's own " . SiteManifest::FILE);
             if (count($this->described) > 0) throw new Exception("--" . implode(", --", $this->described) . ": in the manifest, not on the command line");
             $this->manifest = SiteManifest::Load($this->manifestFile);
             $this->title = $this->manifest->title;
@@ -134,7 +145,7 @@ class SiteDeployment
      */
     protected function creating() : bool
     {
-        return !$this->update && !$this->adopt && !$this->check && !$this->seed;
+        return !$this->update && !$this->adopt && !$this->check && !$this->seed && !$this->install;
     }
 
     /**
@@ -181,6 +192,7 @@ class SiteDeployment
             case "adopt": $this->adopt = true; break;
             case "check": $this->check = true; break;
             case "seed": $this->seed = true; break;
+            case "install": $this->install = true; break;
             case "manifest": $this->manifestFile = (string)$value; break;
             default: throw new Exception("Unknown argument: --$name");
         }
@@ -196,6 +208,7 @@ class SiteDeployment
             if ($this->adopt) return $this->adoptSite();
             if ($this->check) return $this->checkSite();
             if ($this->seed) return $this->seedSite();
+            if ($this->install) return $this->installSite();
             return $this->update ? $this->updateSite() : $this->createSite();
         }
         catch (Exception $e) {
@@ -289,6 +302,74 @@ class SiteDeployment
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
         $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
         $this->say("  - git init in the folder (.gitignore keeps config/dbconfig.php and the links out)");
+        if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
+        return true;
+    }
+
+    /**
+     * A site from a checkout of its repository: the files it lacks, the paths of this server, the links, the
+     * database - what the checkout holds stays (only its marked blocks are written again)
+     * @throws Exception
+     */
+    protected function installSite() : bool
+    {
+        if (!is_dir($this->folder)) throw new Exception("'$this->folder' is not a folder");
+        $this->folder = (string)realpath($this->folder);
+        if ($this->appPath === "") $this->appPath = $this->folder;
+        if (!is_file($this->folder . "/" . SiteManifest::FILE)) {
+            throw new Exception("no " . SiteManifest::FILE . " in '$this->folder' - --install is for a checkout of a site repository"
+                . " (a new site: --manifest=<file> into an empty folder)");
+        }
+        $manifest = SiteManifest::Load($this->folder . "/" . SiteManifest::FILE);
+        $this->checkManifest($manifest, true);
+        $this->applyManifest($manifest);
+        $this->write = true;
+
+        $this->say("Install " . $this->siteKind() . ": '$this->title' from the checkout $this->folder");
+        $this->say("  " . $this->pathsLine());
+
+        //the files of a new site the checkout lacks (config/dbconfig.php - never in a repository); class/ and css/
+        //are the site's own code - what it does not have it does not use
+        $this->say("\nFiles the checkout does not hold");
+        $files = $this->siteFiles();
+        foreach ($this->manifestFiles($manifest) as $file => [$lines, $isManaged]) {
+            $files[$file] = SiteManifest::WriteBlock($files[$file] ?? "", $lines, $isManaged);
+        }
+        $files["robots.txt"] = $this->robotsText($files["robots.txt"] ?? "", $manifest->host);
+        $written = 0;
+        foreach ($files as $file => $content) {
+            if (file_exists($this->folder . "/" . $file) || preg_match("#^(class|css)/#", $file)) continue;
+            $this->put($this->folder . "/" . $file, $content);
+            $this->say("  $file");
+            $written++;
+        }
+        if ($written === 0) $this->say("  none - all there");
+        foreach ($this->seedFiles($manifest) as $file) {
+            if (!is_file($this->folder . "/config/" . $file)) $this->warn("seed file 'config/$file' is not in the checkout");
+        }
+
+        //the parts of this server: the manifest blocks, the .htaccess paths, the front controller, routes, links
+        $index = is_file($this->folder . "/index.php") ? (string)file_get_contents($this->folder . "/index.php") : "";
+        $this->updateManifestBlocks($manifest);
+        $this->updateHtaccess();
+        $this->updateIndex($index);
+        $routes = $this->updateRoutes();
+        $this->updateLinks($routes);
+
+        if (is_file($this->folder . "/config/dbconfig.php")) {
+            $this->say("\nDatabase" . (($this->dbName !== "") ? " '$this->dbName'" : " (config/dbconfig.php of the checkout)"));
+            if ($this->database() && count($manifest->seed) > 0) {
+                $this->say("\nSeed");
+                $this->seedContent($manifest, $this->folder . "/config");
+            }
+        }
+        else {
+            $this->say("\nDatabase: none - --db=<name>:<password> (or a config/dbconfig.php) for the tables and the administrator");
+        }
+
+        $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
+        $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
+        $this->say("  - the content: the seed of the manifest is in; the rest from the admin or a dump of the live database");
         if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
         return true;
     }
@@ -766,7 +847,7 @@ class SiteDeployment
     {
         if (!$this->connect()) {
             $this->warn("create the database '$this->dbName' (user '$this->dbName') in the hosting panel, then run this again"
-                . " in a new folder, or add the administrator in Settings > Admins");
+                . ($this->install ? " (--install leaves what is there)" : " in a new folder, or add the administrator in Settings > Admins"));
             return false;
         }
         $this->say("  connected");
@@ -800,7 +881,7 @@ class SiteDeployment
      */
     protected function connect() : bool
     {
-        set_include_path($this->sparkboxPath . "/lib" . PATH_SEPARATOR . get_include_path());
+        set_include_path($this->sparkboxPath . "/lib" . PATH_SEPARATOR . $this->folder . PATH_SEPARATOR . get_include_path());
         include_once("config.php");
         include_once("spark.php");
         include_once("debug.php");
@@ -1142,7 +1223,9 @@ class SiteDeployment
     protected function beanIncludes() : array
     {
         $beans = array();
-        foreach ($this->beanFolders() as $folder => $prefix) {
+        //the site's own beans last (class/beans of a checkout - included as the site includes them, from its root)
+        $folders = $this->beanFolders() + array($this->folder . "/class/beans" => "class/beans/");
+        foreach ($folders as $folder => $prefix) {
             foreach (glob($folder . "/*.php") as $file) $beans[basename($file, ".php")] = $prefix . basename($file);
         }
         return $beans;

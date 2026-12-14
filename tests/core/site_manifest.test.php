@@ -265,3 +265,68 @@ test("manifest seed: --seed writes pages, menu (page: links), config once - a se
         $pdo->exec("DELETE FROM config WHERE section = '$tag'");
     }
 });
+
+test("manifest: --install a site from a checkout of its repository - only what the repository does not hold", function () {
+    $config = TestConfig();
+    $tag = "inst" . bin2hex(random_bytes(4));
+    $base = sys_get_temp_dir() . "/spark-install-" . getmypid() . "-" . bin2hex(random_bytes(4));
+    register_shutdown_function(fn() => exec("rm -rf " . escapeshellarg($base)));
+    mkdir($base);
+    $tool = PHP_BINARY . " " . escapeshellarg(dirname(__DIR__, 2) . "/tools/deploy.php");
+    $run = function (string $arguments) use ($tool) : array {
+        exec("$tool $arguments 2>&1", $output, $code);
+        return array($code, implode("\n", $output));
+    };
+
+    //the site as it was made on another server, then its repository checked out here: no dbconfig.php, no links,
+    //the .htaccess paths of the other server, a bean of the site's own, no css/site.css (the site does not use one)
+    $manifest = new SiteManifest();
+    $manifest->face = "core";
+    $manifest->title = "Install Site";
+    $manifest->locale = "en-us";
+    file_put_contents("$base/site.manifest.php", $manifest->toPHP("the test"));
+    [$code, $output] = $run("--manifest=" . escapeshellarg("$base/site.manifest.php") . " --folder=" . escapeshellarg("$base/made"));
+    assertSame(0, $code, $output);
+    $checkout = "$base/checkout";
+    exec("cp -a " . escapeshellarg("$base/made") . " " . escapeshellarg($checkout));
+    @unlink("$checkout/sparkfront");
+    unlink("$checkout/config/boot.php");
+    unlink("$checkout/css/site.css");
+    $htaccess = str_replace("$base/made/", "/old/server/", (string)file_get_contents("$checkout/.htaccess"));
+    file_put_contents("$checkout/.htaccess", "# the site's own line\n" . $htaccess);
+    @mkdir("$checkout/class/beans", 0755, true);
+    file_put_contents("$checkout/class/beans/InstallTestBean.php", "<?php\ninclude_once(\"beans/DBTableBean.php\");\n"
+        . "class InstallTestBean extends DBTableBean\n{\n    protected string \$createString = \"CREATE TABLE `$tag` (`id` int(11) unsigned NOT NULL AUTO_INCREMENT, PRIMARY KEY (`id`)) ENGINE=InnoDB\";\n"
+        . "    public function __construct()\n    {\n        parent::__construct(\"$tag\");\n    }\n}\n");
+    file_put_contents("$checkout/config/dbconfig.php", "<?php\n\$prop = new DBConfig();\n\$prop->driverClass = \"PDO\";\n"
+        . "\$prop->database = " . var_export($config["db_name"], true) . ";\n\$prop->user = " . var_export($config["db_user"], true) . ";\n"
+        . "\$prop->pass = " . var_export($config["db_pass"], true) . ";\n\$prop->host = " . var_export($config["db_host"], true) . ";\n"
+        . "\$prop->port = " . var_export((string)$config["db_port"], true) . ";\nDBManager::Add(\$prop);\n");
+
+    $pdo = TestPDO();
+    try {
+        [$code, $output] = $run("--install --folder=" . escapeshellarg($checkout));
+        assertSame(0, $code, $output);
+        assertTrue(str_contains($output, "  config/boot.php"), "the missing file written: $output");
+        assertTrue(!file_exists("$checkout/css/site.css"), "class/ and css/ are the site's own - not written");
+        $htaccess = (string)file_get_contents("$checkout/.htaccess");
+        assertTrue(str_contains($htaccess, "auto_prepend_file \"$checkout/sparkboot.php\""), "the paths of this server:\n$htaccess");
+        assertTrue(!str_contains($htaccess, "/old/server/") && str_contains($htaccess, "# the site's own line"), "the site's lines kept");
+        assertTrue(is_link("$checkout/sparkfront"), "the link");
+        assertSame(1, (int)$pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = '$tag'")->fetchColumn(), "the table of the site's bean");
+
+        //again: nothing more to write
+        [$code, $output] = $run("--install --folder=" . escapeshellarg($checkout));
+        assertSame(0, $code, $output);
+        assertTrue(str_contains($output, "none - all there") && str_contains($output, "up to date"), $output);
+
+        //refused: not a checkout of a site, the description on the command line
+        [$code, $output] = $run("--install --folder=" . escapeshellarg($base));
+        assertTrue($code !== 0 && str_contains($output, "--install is for a checkout"), $output);
+        [$code, $output] = $run("--install --title=X --folder=" . escapeshellarg($checkout));
+        assertTrue($code !== 0 && str_contains($output, "--title: in the checkout's"), $output);
+    }
+    finally {
+        $pdo->exec("DROP TABLE IF EXISTS `$tag`");
+    }
+});

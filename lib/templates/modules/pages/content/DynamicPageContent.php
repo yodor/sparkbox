@@ -1,4 +1,5 @@
 <?php
+include_once("templates/Template.php");
 include_once("templates/TemplateContent.php");
 include_once("beans/DynamicPagesBean.php");
 include_once("utils/url/DynamicPageURL.php");
@@ -41,11 +42,8 @@ class DynamicPageContent extends TemplateContent
         $this->result = $query->nextResult();
         $query->free();
 
-        if (!($this->result instanceof RawResult)) {
-            Session::SetAlert(tr("Page not found"));
-            header("Location: " . Spark::Get(Config::LOCAL) . "/");
-            exit;
-        }
+        //no such page (or not visible): the 404 page - not a redirect to the home, which is often this page itself
+        if (!($this->result instanceof RawResult)) throw new TemplatePathNotFound("dynamic page $dpID: not found or not visible");
 
         $title = (string)$this->result->get("item_title");
         $url = DynamicPageURL::Page($dpID, $title);

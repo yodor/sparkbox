@@ -80,6 +80,21 @@ value - `seo` `meta_description`, `store_config` `phone_text` ...). Each item on
 item by its link under its parent, a category by its name under its parent, a value by its key: what is there
 (also edited in the admin) is never replaced.
 
+**A site from its repository** - the repo of a site holds its code and its manifest (`class/`, `css/`,
+`config/manifest.php`, `config/seed/` ...); on a new server, in a checkout of it:
+
+```
+git clone <the site repo> /home/<user>/sites/mysite
+php sparkbox/tools/deploy.php --install --folder=/home/<user>/sites/mysite --db=<name>:<password> --admin=<email>:<password>
+```
+
+`--install` writes only what the repository does not hold: the files the checkout lacks (`config/dbconfig.php` -
+never in a repository; `class/` and `css/` are the site's own and are not added), the paths of this server (the
+`.htaccess` block), the front controller, the manifest blocks, the links, the tables (also of the beans of the site,
+`class/beans/`), the root administrator and the seed. A file of the checkout is not replaced, only its blocks; run
+again, it finds nothing to do. Moving a live site: `--install`, then the dump of its database (or the dump first -
+the tables and the administrators that are there stay).
+
 The tables of a feature (`beans:` in its `feature.php` - the shop: orders, clients' addresses, couriers ...) are
 created only when the site enables it; enabling it later in the manifest and `--update --write` creates them.
 

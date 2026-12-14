@@ -98,12 +98,17 @@ test("pages: old and other addresses - 301 to the page address, a place / a grou
         $expect(array("page_class" => "$tag;terms"), $id, "old page_class");
         $expect(array("class" => $tag), $ids["Second Page"], "old class");
 
-        //hidden, unknown, a group with markup
-        foreach (array("path=%2Fview&dpID=" . $ids["Hidden Page"], "path=%2Fview&dpID=999999", http_build_query(array("group" => "x' onmouseover='1"))) as $query) {
-            [$status, $headers] = pagesRequest($query, "/pages/?$query");
-            assertSame(302, $status, $query);
-            assertSame("/", $headers["location"] ?? "", "$query: to home");
+        //hidden, unknown: the 404 page (a redirect to the home loops when the home is that page); a link to a group
+        //with markup: to the home
+        foreach (array("path=%2Fview&dpID=" . $ids["Hidden Page"], "path=%2Fview&dpID=999999") as $query) {
+            [$status, $headers, $body] = pagesRequest($query, "/pages/?$query");
+            assertSame(404, $status, $query);
+            assertTrue(str_contains($body, "noindex"), "$query: noindex");
         }
+        $query = http_build_query(array("group" => "x' onmouseover='1"));
+        [$status, $headers] = pagesRequest($query, "/pages/?$query");
+        assertSame(302, $status, $query);
+        assertSame("/", $headers["location"] ?? "", "$query: to home");
     }
     finally {
         pagesClean($pdo, $tag);
@@ -141,4 +146,11 @@ test("pages: the SEO group of the page first - else its own title and text", fun
     finally {
         pagesClean($pdo, $tag);
     }
+});
+
+test("pages: a path showing a missing dynamic page (the home of an empty site) - 404, no redirect loop", function () {
+    [$status, $headers, $body] = httpRequest("routetest/index.php", "path=%2Fmissingpage", array(), "/routetest/missingpage");
+    assertSame(404, $status);
+    assertSame("", $headers["location"] ?? "", "no redirect");
+    assertTrue(str_contains($body, "noindex"), "noindex");
 });

@@ -800,6 +800,14 @@ class Module
         try {
             return Template::LoadContent();
         }
+        catch (TemplatePathNotFound $e) {
+            //the content found no row to show (a dynamic page that is not there) - the 404 page
+            Debug::ErrorLog("Content: " . $e->getMessage());
+            http_response_code(404);
+            Module::NoIndex($page);
+            Template::NotFoundConfig();
+            return Template::LoadContent();
+        }
         catch (Exception $e) {
             //a content that fails (an unknown row ...) - the error content of the path instead of an uncaught error
             Debug::ErrorLog("Content failed: " . $e->getMessage());
