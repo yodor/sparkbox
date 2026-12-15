@@ -3,15 +3,25 @@
 /* the help pane of the admin frame (AdminHelpPane) - from SparkAdminPage.css */
 
 .base .helpPane {
-        
         border:1px dashed green;
         display: none;
         margin-bottom:1em;
+        padding: 0.6em 1em;
+        line-height: 1.45;
+        max-width: 60em;
     }
 
 .base .helpPane .summary {
-
         font-style:italic;
+    }
+
+.base .helpPane .long UL {
+        margin: 0.5em 0 0 0;
+        padding-left: 1.3em;
+    }
+
+.base .helpPane .long LI + LI {
+        margin-top: 0.3em;
     }
 
 .base .helpPane .error {

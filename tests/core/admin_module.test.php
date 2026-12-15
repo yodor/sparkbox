@@ -306,6 +306,19 @@ test("a dynamic page: the places of the site as checkboxes, its group and CSS cl
     }
 });
 
+test("help: the page's own text in the language of the site (English here), else the text of the path above it", function () {
+    $help = function (string $path) : string {
+        $query = "path=" . urlencode($path) . "&JSONRequest=1&responder=TemplateHelpResponder&function=fetch";
+        [$status, , $body] = httpRequest("admin/index.php", $query, array("Cookie" => coreAdminCookies()), "/admin/index.php?$query");
+        assertSame(200, $status, $path);
+        return (string)(json_decode($body, true)["message"] ?? "");
+    };
+    $own = $help("/content/menus");
+    assertTrue(str_contains($own, "The menu of the site"), "own help: " . substr($own, 0, 200));
+    assertTrue(str_contains($help("/content/menus/unknown"), "The menu of the site"), "the help of the path above");
+    assertTrue(str_contains($help("/content"), "class='error'"), "no help");
+});
+
 test("logout returns to login", function () {
     [$status, $headers] = coreAdmin("/logout");
     assertSame(302, $status);

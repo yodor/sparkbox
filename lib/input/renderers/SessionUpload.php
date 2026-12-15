@@ -136,15 +136,15 @@ abstract class SessionUpload extends InputField
         $limits->setComponentClass("Limits");
         $details->items()->append($limits);
 
-        $max_size = new LabelSpan("UPLOAD_MAX_FILESIZE", Spark::ByteLabel(Spark::Get(Config::UPLOAD_MAX_FILESIZE)));
+        $max_size = new LabelSpan(tr("Maximum file size"), Spark::ByteLabel(Spark::Get(Config::UPLOAD_MAX_FILESIZE)));
         $max_size->setAttribute("field", "max_filesize");
         $limits->items()->append($max_size);
 
-        $max_size = new LabelSpan("UPLOAD_MAX_SIZE", Spark::ByteLabel(Spark::Get(Config::UPLOAD_MAX_SIZE)));
+        $max_size = new LabelSpan(tr("Maximum upload size"), Spark::ByteLabel(Spark::Get(Config::UPLOAD_MAX_SIZE)));
         $max_size->setAttribute("field", "max_size");
         $limits->items()->append($max_size);
 
-        $memory_limit = new LabelSpan("MEMORY_LIMIT", Spark::ByteLabel(Spark::Get(Config::MEMORY_LIMIT)));
+        $memory_limit = new LabelSpan(tr("Memory limit"), Spark::ByteLabel(Spark::Get(Config::MEMORY_LIMIT)));
         $memory_limit->setAttribute("field", "memory_limit");
         $limits->items()->append($memory_limit);
 

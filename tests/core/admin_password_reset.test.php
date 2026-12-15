@@ -1,5 +1,6 @@
 <?php
 /**
+ * @serial - creates its administrator with the harness admin_user.php, like the admin module tests (a clash in parallel)
  * The admin 'forgot password': a one-time link by mail (AdminPasswordResetsBean), the password changes only from the
  * link - its own administrator account (reset@core.test), so the other admin tests keep theirs.
  */
