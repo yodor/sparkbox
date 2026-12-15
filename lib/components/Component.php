@@ -443,7 +443,8 @@ class Component extends SparkObject implements IRenderer, IHeadContents, ICachea
     }
 
     /**
-     * Set 'tooltip' attribute value - plain text, attribute values are escaped when rendered.
+     * Set 'tooltip' attribute value - plain text (shown as text by Tooltip.js, a new line with "\n"), attribute values
+     * are escaped when rendered.
      * If empty $text remove the attribute if it was previously set
      * @param string $text
      * @return void

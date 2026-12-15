@@ -232,7 +232,7 @@ class BeanList extends TemplateBeanContent
 
         $actionCreate = TemplateBeanContent::CreateAction(SparkAdminPage::ACTION_ADD, tr(SparkAdminPage::ACTION_ADD));
         $actionCreate->getURL()->add(new URLParameter("editID", -1));
-        $actionCreate->setTooltip("Add new element to this collection");
+        $actionCreate->setTooltip(tr("Add new element to this collection"));
 
         $collection->append($actionCreate);
     }
@@ -321,7 +321,7 @@ class BeanList extends TemplateBeanContent
             $actionLast->getURL()->add($paramCmd);
             $actionLast->getURL()->add(clone $paramType);
             $actionLast->getURL()->add($paramItemId);
-            $actionLast->setTooltip("Move element to last position");
+            $actionLast->setTooltip(tr("Move element to last position"));
             $act->append($actionLast);
 
             $act->append(Action::RowSeparator());
@@ -331,7 +331,7 @@ class BeanList extends TemplateBeanContent
             $actionPos->getURL()->add($paramCmd);
             $actionPos->getURL()->add(clone $paramType);
             $actionPos->getURL()->add($paramItemId);
-            $actionPos->setTooltip("Specify element position");
+            $actionPos->setTooltip(tr("Specify element position"));
             $act->append($actionPos);
 
         }

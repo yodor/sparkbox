@@ -110,7 +110,7 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
 
         if (isset($data["caption"]) && strlen($data["caption"]) > 0) {
             $this->image_popup->setAttribute("caption", $data["caption"]);
-            $tooltip .= tr("Caption") . ": " . $data["caption"] . "<BR>";
+            $tooltip .= tr("Caption") . ": " . $data["caption"] . "\n";
         } else {
             $this->image_popup->removeAttribute("caption");
         }

@@ -16,7 +16,8 @@ class ToolTip {
 
         this.hide(element, event);
 
-        this.tipElement.innerHTML = element.getAttribute("tooltip");
+        //text, not markup: a tooltip can carry what people typed (a caption, a file name)
+        this.tipElement.textContent = element.getAttribute("tooltip");
 
         let left = event.pageX + 25;
         let top = event.pageY + 25;
@@ -46,6 +47,9 @@ class ToolTip {
     assignListeners(parentNode) {
 
         parentNode.querySelectorAll("[tooltip]").forEach( (element) => {
+            //once per element - DOM_UPDATED comes again for the same parts
+            if (element.tooltipBound) return;
+            element.tooltipBound = true;
 
             element.addEventListener("mouseenter", (event)=>document.tooltip.show(element,event));
             element.addEventListener("mouseleave", (event)=>document.tooltip.hide(element,event));

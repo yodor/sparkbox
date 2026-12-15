@@ -39,7 +39,7 @@ class ImageDimensionForm extends InputForm
         $this->addInput($field);
 
         $field = DataInputFactory::Create(InputType::CHECKBOX, "enable_popup", "Enable Popup", 0);
-        $field->getRenderer()->input()?->setAttribute("tooltip", "Enable fullscreen view");
+        $field->getRenderer()->input()?->setTooltip(tr("Enable fullscreen view"));
         $this->addInput($field);
     }
 }

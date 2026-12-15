@@ -307,4 +307,11 @@ return array(
     'Unrecognized email domain' => 'Непознат домейн на имейл адреса',
     'Incorrect position' => 'Невалидна позиция',
     'Please make input in all required fields' => 'Моля, попълнете всички задължителни полета',
+
+    //the tooltips of the admin
+    'Add new element to this collection' => 'Добавяне на нов елемент',
+    'Move element to last position' => 'Преместване на последна позиция',
+    'Specify element position' => 'Задаване на позиция',
+    'Enable fullscreen view' => 'Цял екран',
+    'Help' => 'Помощ',
 );

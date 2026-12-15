@@ -40,6 +40,8 @@ H1 {
 .TooltipPanel {
     /*background-color: black;*/
     padding: 0.7em;
+    /*a new line of the text ("\n") is a line*/
+    white-space: pre-line;
 
     position: absolute;
     left: 0;

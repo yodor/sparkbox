@@ -204,6 +204,7 @@ class SparkAdminPage extends SparkPage implements IObserver
             $back_action = new Action();
             $back_action->setAction(SparkAdminPage::ACTION_BACK);
             $back_action->setURL(Module::PathURL("", $url));
+            $back_action->setTooltip(tr("Back"));
             $actions->items()->append($back_action);
         }
 
@@ -217,6 +218,7 @@ class SparkAdminPage extends SparkPage implements IObserver
         $help_action->setAttribute("path", Module::Active()->getPath());
         $help_action->setAttribute("sink", "helpPane");
         $help_action->setAttribute("onClick", "javascript:document.templateHelp.fetch(this)");
+        $help_action->setTooltip(tr("Help"));
         $actions_title->items()->append($help_action);
     }
 

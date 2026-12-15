@@ -97,6 +97,20 @@ class Action extends DataIteratorItem
 
     }
 
+    /**
+     * The tooltip is also the accessible name of the action (aria-label) - most actions are an icon only
+     */
+    public function setTooltip(string $text) : void
+    {
+        parent::setTooltip($text);
+        if ($text !== "") {
+            $this->setAttribute("aria-label", $text);
+        }
+        else {
+            $this->removeAttribute("aria-label");
+        }
+    }
+
     protected function syncAttrs(): void
     {
         parent::syncAttrs();
