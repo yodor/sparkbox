@@ -99,6 +99,24 @@
         overflow-x: auto;
     }
 
+/*a long list in a box of the screen's height: the column titles stay on top, the pager under it stays in view; a wide
+  list scrolls sideways in the box (not on phones - the page scrolls there). --admin-header-height: the sticky header above (AdminPage.js); the 6em are the
+  padding of the pane and the pager*/
+@media (min-height: 480px) and (min-width: 700px) {
+    .basePane .mainPane .TableView .viewport {
+            max-height: calc(100dvh - var(--admin-header-height, 7em) - 6em);
+            max-width: 100%;
+            overflow: auto;
+            overscroll-behavior: contain;
+        }
+
+    .basePane .mainPane .TableView .viewport > .Cell.Header {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+        }
+}
+
 .basePane .mainPane .header .actions_title,
     .basePane .mainPane .header .actions_title .actions,
     .basePane .mainPane .header .filters,

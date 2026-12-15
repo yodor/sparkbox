@@ -42,6 +42,9 @@ H1 {
     padding: 0.7em;
     /*a new line of the text ("\n") is a line*/
     white-space: pre-line;
+    /*never wider than the window - Tooltip.js keeps it inside*/
+    max-width: min(30em, calc(100vw - 16px));
+    box-sizing: border-box;
 
     position: absolute;
     left: 0;

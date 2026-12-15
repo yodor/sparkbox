@@ -51,6 +51,7 @@ class SparkAdminPage extends SparkPage implements IObserver
         $this->menu_bar->setAttribute("noattach");
 
         $this->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/TemplateHelp.js");
+        $this->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/AdminPage.js");
 
         $this->body()->addClassName("admin_layout");
 
