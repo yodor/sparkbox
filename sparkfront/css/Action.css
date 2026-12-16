@@ -34,20 +34,38 @@
     background: var(--spark-action-menu-hover, #eaf2fb);
 }
 
-/*an icon only - the text stays for the tooltip (aria-label), hidden*/
+/*a button with its text - the actions without an icon (a status of the orders ...)*/
 .ActionsMenu > .Action.button {
-    font-size: 0;
-    color: transparent;
+    width: auto;
+    min-width: 30px;
+    padding: 0 0.6em;
     background-image: none;
 }
 
-.ActionsMenu > .Action.button[action="Edit"]::before {
+/*an icon only - the text stays for the tooltip (aria-label), hidden*/
+.ActionsMenu > .Action.button:is([action="Edit"], [action="Delete"], [action="details"], [action="Preview"]) {
+    width: 30px;
+    padding: 0;
+    font-size: 0;
+    color: transparent;
+}
+
+.ActionsMenu > .Action.button:is([action="Edit"], [action="Delete"], [action="details"], [action="Preview"])::before {
     content: "";
     width: 18px;
     height: 18px;
     flex: none;
     background-color: var(--spark-action-color, var(--theme-link));
     mask: url("../images/list_actions/edit.svg") center / contain no-repeat;
+}
+
+.ActionsMenu > .Action.button[action="Delete"]::before {
+    background-color: var(--spark-action-menu-danger, #b42318);
+    mask-image: url("../images/list_actions/delete.svg");
+}
+
+.ActionsMenu > .Action.button:is([action="details"], [action="Preview"])::before {
+    mask-image: url("../images/list_actions/view.svg");
 }
 
 .ActionsMenu > .list {

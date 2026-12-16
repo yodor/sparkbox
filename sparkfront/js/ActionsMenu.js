@@ -8,6 +8,11 @@ class ActionsMenu {
         //'toggle' does not bubble - listened to while it goes down (capture)
         document.addEventListener("toggle", (event) => this.onToggle(event), true);
         document.addEventListener("scroll", (event) => this.closeOpen(event), true);
+        //an action chosen: the menu closes before it goes (a dialog it opens - the sections of a product - stays alone)
+        document.addEventListener("click", (event) => {
+            const action = event.target instanceof Element ? event.target.closest(".ActionsMenu > .list .Action") : null;
+            action?.closest(".list")?.hidePopover();
+        });
         window.addEventListener("resize", () => this.closeOpen(null));
     }
 

@@ -30,6 +30,8 @@ class HeaderCell extends TableCell implements IGETConsumer
         parent::finalize();
 
         $this->addClassName($this->column->getAlignClass());
+        //as the cells of the column (styles per column - the pinned actions column of the admin lists)
+        $this->setAttribute("column", $this->column->getName());
 
         $this->label->setContents($this->column->getLabel());
 

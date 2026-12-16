@@ -56,9 +56,16 @@ IFRAME[src*="youtube"] {
     max-width: min(30em, calc(100vw - 16px));
     box-sizing: border-box;
 
-    position: absolute;
+    /*the window's coordinates (Tooltip.js); in the top layer as a popover - its own defaults (inset, margin, border)
+      undone*/
+    position: fixed;
     left: 0;
     top: 0;
+    right: auto;
+    bottom: auto;
+    margin: 0;
+    border: 0;
+    overflow: visible;
 
     background: var(--spark-tooltip-background);
     color: var(--spark-tooltip-color);
@@ -67,7 +74,12 @@ IFRAME[src*="youtube"] {
     z-Index: 200;
 
     display: none;
+    pointer-events: none;
 
+}
+
+.TooltipPanel:popover-open {
+    display: block;
 }
 
 }

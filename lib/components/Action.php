@@ -159,36 +159,59 @@ class Action extends DataIteratorItem
     protected static int $menuCount = 0;
 
     /**
-     * The actions of a row as a menu (the admin lists and trees): the actions named in '$inline' as buttons (Edit - an
-     * icon), the others in the menu of the '⋯' button (a popover - the page adds ActionsMenu.js: BeanList, BeanTree), in three groups: the
+     * The actions of a row as a menu (the admin lists and trees): one action as a button - the first of '$inline'
+     * the row has (Edit - an icon), else the first action of the row (Details of the orders); the others in the menu
+     * of the '⋯' button (a popover - the page adds ActionsMenu.js: BeanList, BeanTree) - a single one is a button
+     * too, not a menu of one; the menu in three groups: the
      * position (previous, next, first, last, fixed; Up, Down in the trees), the others in their order, Delete. The
      * separators are for the old layout and are left out, as are the actions disabled for the row (check code).
      *
      * @param array $actions Action
-     * @param array $inline the names of the actions shown as buttons
+     * @param array $inline the names of the actions preferred as the button, in order
      */
     public static function RenderActionsMenu(array $actions, array $inline = array("Edit")) : void
     {
         $positions = array("previous", "next", "first", "last", "fixed", "Up", "Down");
-        $buttons = array();
+        //the actions of the row (no separators, none disabled for it)
+        $items = array_values(array_filter($actions, fn($item) => $item instanceof Action && $item->isRenderEnabled()
+                                                                  && !in_array($item->getAction(), array("Row", "Pipe"), true)));
+        if (count($items) < 1) return;
+
+        //the button: the first preferred one the row has, else its first action
+        $button = $items[0];
+        foreach ($inline as $name) {
+            foreach ($items as $item) {
+                if ($item->getAction() === $name) {
+                    $button = $item;
+                    break 2;
+                }
+            }
+        }
+        $buttons = array($button);
+        $rest = array_values(array_filter($items, fn($item) => $item !== $button));
+        //a menu of one is a second button
+        if (count($rest) === 1) {
+            $buttons[] = $rest[0];
+            $rest = array();
+        }
+
         $position = array();
         $others = array();
         $last = array();
-        foreach ($actions as $item) {
-            if (!($item instanceof Action)) continue;
+        foreach ($rest as $item) {
             $name = $item->getAction();
-            if ($name === "Row" || $name === "Pipe" || !$item->isRenderEnabled()) continue;
-            if (in_array($name, $inline, true)) $buttons[] = $item;
-            else if (in_array($name, $positions, true)) $position[] = $item;
+            if (in_array($name, $positions, true)) $position[] = $item;
             else if ($name === "Delete") $last[] = $item;
             else $others[] = $item;
         }
         $groups = array_values(array_filter(array($position, $others, $last), fn($group) => count($group) > 0));
 
         echo "<div class='ActionsMenu'>";
+        //the same actions render every row - the class only for this one
         foreach ($buttons as $item) {
             $item->addClassName("button");
             $item->render();
+            $item->removeClassName("button");
         }
         if (count($groups) > 0) {
             $id = "ActionsMenu" . (++Action::$menuCount);

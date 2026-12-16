@@ -35,6 +35,27 @@ test("row actions menu: Edit a button; in the menu the position, then the others
     assertTrue(!str_contains($html, "Hidden") && !str_contains($html, "Pipe") && !str_contains($html, "'Row'"), "no separators, no disabled action");
 });
 
+test("row actions menu: no Edit - the first action is the button (Details of the orders); two actions - two buttons, no menu of one", function () {
+    $details = rowAction("details", "/d");
+    $sent = rowAction("Sent", "/s");
+    ob_start();
+    Action::RenderActionsMenu(array($details, Action::RowSeparator(), $sent, rowAction("Completed", "/c"), rowAction("Canceled", "/x")));
+    $html = (string)ob_get_clean();
+    assertTrue(str_starts_with($html, "<div class='ActionsMenu'><a class='Action button' action='details'"), $html);
+    preg_match_all("#action='([^']+)'#", substr($html, strpos($html, "class='list'")), $names);
+    assertSame(array("Sent", "Completed", "Canceled"), $names[1]);
+    //the actions are the same objects in every row - the button class only while it renders
+    ob_start();
+    $details->render();
+    $again = (string)ob_get_clean();
+    assertTrue(str_contains($again, "class='Action'"), "the class taken off after the row: $again");
+
+    ob_start();
+    Action::RenderActionsMenu(array(rowAction("Edit", "/e"), Action::PipeSeparator(), rowAction("Delete", "/d")));
+    $html = (string)ob_get_clean();
+    assertTrue(str_contains($html, "action='Edit'") && str_contains($html, "class='Action button' action='Delete'") && !str_contains($html, "popover"), $html);
+});
+
 test("row actions menu: only Edit - no menu button; a cell without menu renders as before", function () {
     ob_start();
     Action::RenderActionsMenu(array(rowAction("Edit", "/e")));
