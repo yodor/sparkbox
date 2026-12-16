@@ -42,6 +42,15 @@ class TableView extends AbstractResultView implements IHeadContents
         $this->columns[$column_name] = $column;
     }
 
+    /**
+     * '$column' the first column of the view (the selection)
+     */
+    public function prependColumn(TableColumn $column): void
+    {
+        $column->setView($this);
+        $this->columns = array($column->getName() => $column) + $this->columns;
+    }
+
     public function insertColumn(TableColumn $column, string $after_column_name): void
     {
 

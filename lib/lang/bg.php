@@ -318,4 +318,16 @@ return array(
     'Maximum upload size' => 'Максимален общ размер за качване',
     'Memory limit' => 'Лимит на паметта',
     'More actions' => 'Още действия',
+
+    //the selection of the admin lists
+    'Select' => 'Избор',
+    'Select the page' => 'Избор на страницата',
+    'Selected: %s' => 'Избрани: %s',
+    'Select all %s' => 'Избери всички %s',
+    'All %s are selected' => 'Избрани са всички %s',
+    'Confirm' => 'Потвърждение',
+    'Delete the selected items (%s)?' => 'Да се изтрият ли избраните елементи (%s)?',
+    'Deleted: %s' => 'Изтрити: %s',
+    'Unknown action' => 'Непознато действие',
+    'Nothing is selected' => 'Нищо не е избрано',
 );

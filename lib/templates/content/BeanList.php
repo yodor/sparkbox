@@ -8,6 +8,10 @@ include_once("responders/ChangePositionResponder.php");
 include_once("responders/DeleteItemResponder.php");
 include_once("responders/ToggleFieldResponder.php");
 include_once("pages/SparkAdminPage.php");
+include_once("responders/BulkActionResponder.php");
+include_once("utils/bulk/DeleteBulkAction.php");
+include_once("components/renderers/cells/SelectCell.php");
+include_once("dialogs/ConfirmMessageDialog.php");
 
 class BeanList extends TemplateBeanContent
 {
@@ -75,6 +79,51 @@ class BeanList extends TemplateBeanContent
     public function setEditEnabled(bool $mode) : void
     {
         $this->editEnabled = $mode;
+    }
+
+    /**
+     * The bulk actions of the selection - null while the list has no selection (enableSelection())
+     */
+    protected ?BulkActionResponder $bulk = null;
+
+    /**
+     * Rows can be selected (a checkbox column first) for the actions of the selection bar - Delete (when the list
+     * deletes), and the actions the list adds (addAction() of the returned responder). Call after initialize()
+     * (the list's query and view are made): a path file's observer on CONTENT_INITIALIZED, or a subclass at the end
+     * of its initialize().
+     * @return BulkActionResponder
+     * @throws Exception
+     */
+    public function enableSelection() : BulkActionResponder
+    {
+        if ($this->bulk instanceof BulkActionResponder) return $this->bulk;
+        if (!($this->cmp instanceof TableView) || !($this->query instanceof SelectQuery)) {
+            throw new Exception("The selection needs the list's view and query - call it after initialize()");
+        }
+
+        $this->bulk = new BulkActionResponder($this->query, $this->bean, $this->cmp);
+        //as the row action Delete (every list of a bean) - a list removes it with removeAction("delete")
+        $this->bulk->addAction(new DeleteBulkAction());
+
+        $column = new TableColumn("select", "", TableColumn::ALIGN_CENTER);
+        $column->setSortable(false);
+        $column->setCellRenderer(new SelectCell($this->query->key()));
+        $column->setHeaderCellRenderer(new SelectHeaderCell($this->bulk));
+        $this->cmp->prependColumn($column);
+
+        //the question of the actions; the bar, the selection kept while paging
+        new ConfirmMessageDialog();
+        SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ListSelection.js");
+        SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListSelection.css");
+        return $this->bulk;
+    }
+
+    /**
+     * The bulk actions of the selection (null without a selection)
+     */
+    public function bulkActions() : ?BulkActionResponder
+    {
+        return $this->bulk;
     }
 
     public function getIterator(): SelectQuery

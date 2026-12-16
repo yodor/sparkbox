@@ -193,6 +193,11 @@ abstract class AbstractResultView extends Container implements IDataIteratorRend
         $this->default_order = $default_order;
     }
 
+    public function getDefaultOrder() : ?OrderColumn
+    {
+        return $this->default_order;
+    }
+
     /**
      * @return string
      * @throws Exception
@@ -212,6 +217,8 @@ abstract class AbstractResultView extends Container implements IDataIteratorRend
         parent::syncAttrs();
         $this->setAttribute("pagesTotal", $this->paginator->totalPages());
         $this->setAttribute("page", ($this->paginator->currentPage()+1));
+        //all the rows of the list (all pages) - the selection offers them
+        $this->setAttribute("resultsTotal", $this->paginator->resultsTotal());
     }
 
     /**

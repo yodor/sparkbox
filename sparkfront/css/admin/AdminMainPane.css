@@ -87,6 +87,31 @@
         background-image: url("../../images/page_actions/green_left.png");
     }
 
+/*a menu among the page actions (an ActionsMenu: the products Export / Import) - the round button opens it; its
+  items are text*/
+.actions_title .Action.ActionsMenu.page {
+        position: relative;
+        background-size: 80%;
+        background-position: center;
+    }
+
+.actions_title .Action.ActionsMenu.page > button.more {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        border-radius: 2em;
+        background: transparent;
+    }
+
+.actions_title .Action.ActionsMenu.page > .list .Action {
+        width: auto;
+        height: auto;
+        border: 0;
+        border-radius: 0;
+        background-image: none;
+        color: var(--spark-action-color, var(--theme-link));
+    }
+
 .actions_title .Action[action="Help"] {
         background-image: url("../../images/dialog/question.svg");
     }

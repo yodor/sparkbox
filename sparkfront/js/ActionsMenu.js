@@ -34,8 +34,10 @@ class ActionsMenu {
         const viewWidth = document.documentElement.clientWidth;
         const viewHeight = document.documentElement.clientHeight;
 
-        //the right edges together (the column is on the right), under the button - above it when there is no room
-        let left = Math.max(margin, Math.min(box.right - width, viewWidth - margin - width));
+        //by the button's edge on its side of the window (the rows' menus on the right, the page menus on the left),
+        //under it - above it when there is no room
+        let left = (box.left + box.width / 2 < viewWidth / 2) ? box.left : box.right - width;
+        left = Math.max(margin, Math.min(left, viewWidth - margin - width));
         let top = box.bottom + gap;
         if (top + height > viewHeight - margin) top = Math.max(margin, box.top - gap - height);
 

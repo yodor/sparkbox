@@ -102,7 +102,8 @@ class JSONFormDialog extends JSONDialog {
 
         if (response.contents) {
             this.loadContent(response.contents)
-            showAlert(response.message);
+            //a new step of the form (a preview) may come without a message
+            if (response.message) showAlert(response.message);
         }
         else {
             //the gtag commands of the response (a command or a list of them - an event and a conversion)
