@@ -61,6 +61,7 @@ class GalleryView extends Container
             $view->addColumn(new TableColumn("actions", "Actions"));
 
             $act = new ActionsCell();
+            $act->setMenu(true);
             $this->actions = $act->getActions();
 
             $view->getColumn("actions")->setCellRenderer($act);
@@ -103,7 +104,15 @@ class GalleryView extends Container
             SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListOrder.css");
         }
 
+        //list / grid - also in the list (a TableView has no header by default)
+        $view->getHeader()->setRenderEnabled(true);
         $view->getHeader()->getViewMode()->setRenderEnabled(true);
+        //the mode shown
+        foreach (array("list" => GalleryView::MODE_LIST, "grid" => GalleryView::MODE_GRID) as $name => $mode) {
+            $view->getHeader()->getViewMode()->items()->getByAction($name)?->setAttribute("aria-pressed", ($this->view_mode === $mode) ? "true" : "false");
+        }
+        //the menus of the items (Action::RenderActionsMenu)
+        SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ActionsMenu.js");
 
         $this->initActions();
 
@@ -146,6 +155,7 @@ class GalleryView extends Container
         $url->add(new DataParameter("editID", $this->bean->key()));
         $action_edit = new Action("Edit");
         $action_edit->setContents(tr("Edit"));
+        $action_edit->setTooltip(tr("Edit element"));
         $action_edit->setURL($url);
         $this->actions->append($action_edit);
 
@@ -160,53 +170,14 @@ class GalleryView extends Container
         $this->actions->append($delete_action);
 
 
+        //the moves - as in the lists (the menu of the item; the photos are also dragged - ListOrder.js)
         if ($this->bean instanceof OrderedDataBean) {
-
-            $this->actions->append(Action::RowSeparator());
-
-            $url = URL::Current();
-            $url->add(new URLParameter(RequestResponder::KEY_COMMAND, ChangePositionResponder::class));
-            $url->add(new DataParameter("item_id", $this->bean->key()));
-            $url->add(new DataParameter("#" . get_class($this->bean) . ".%{$this->bean->key()}%", $this->bean->key()));
-
-            $action = new Action("First");
-            $action->setContents(tr("First"));
-            $action->setURL(clone $url);
-            $action->getURL()->add(new URLParameter("type", "first"));
-            $this->actions->append($action);
-
-            $this->actions->append(Action::PipeSeparator());
-
-            $action = new Action("Last");
-            $action->setContents(tr("Last"));
-            $action->setURL(clone $url);
-            $action->getURL()->add(new URLParameter("type", "last"));
-            $this->actions->append($action);
-
-            $this->actions->append(Action::RowSeparator());
-
-            $action = new Action("Previous");
-            $action->setContents(tr("Previous"));
-            $action->setURL(clone $url);
-            $action->getURL()->add(new URLParameter("type", "previous"));
-            $this->actions->append($action);
-
-            $this->actions->append(Action::PipeSeparator());
-
-            $action = new Action("Next");
-            $action->setContents(tr("Next"));
-            $action->setURL(clone $url);
-            $action->getURL()->add(new URLParameter("type", "next"));
-            $this->actions->append($action);
-
-            $this->actions->append(Action::RowSeparator());
-
-            $action = new Action("Fixed");
-            $action->setContents(tr("Fixed"));
-            $action->setURL(clone $url);
-            $action->getURL()->add(new URLParameter("type", "fixed"));
-            $this->actions->append($action);
-
+            ChangePositionResponder::AppendActions($this->actions, $this->bean->key(), function (string $name, string $label) : Action {
+                $action = new Action($name);
+                $action->setContents($label);
+                $action->setURL(URL::Current());
+                return $action;
+            });
         }
     }
 

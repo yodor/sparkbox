@@ -78,7 +78,8 @@ class BeanEditor extends TemplateBeanContent
 
         }
 
-        if ($this->bean instanceof OrderedDataBean) {
+        //the last position + 1 (a bean with a position scope finds it in the scope of the new row by itself - insert())
+        if ($this->bean instanceof OrderedDataBean && $this->bean->getPositionScope() === "") {
             $maxPosition = $this->bean->getMaxPosition() + 1;
             Debug::ErrorLog("OrderedDataBean - assigning transactor insert value position=$maxPosition");
             $transactor->assignInsertValue("position", $maxPosition);

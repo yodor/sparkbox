@@ -12,9 +12,9 @@ include_once("components/ImagePopup.php");
  *
  * heading
  *   position ('#n' when the row has a position)
- *   item_actions (Edit | Delete)
- * image_slot (ImagePopup)
- * trailer (First, Previous, Next, Last)
+ *   item_actions - as the rows of the lists: Edit, the rest in the '⋯' menu (Action::RenderActionsMenu - the moves,
+ *   Delete)
+ * image_slot (ImagePopup - dragged to move it in the order: ListOrder.js)
  */
 
 class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPhotoRenderer
@@ -76,10 +76,6 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
 
         $this->items()->append($heading);
         $this->items()->append($this->image_popup);
-
-        $trailer = new ClosureComponent($this->renderTrailer(...), true, false);
-        $trailer->setComponentClass("trailer");
-        $this->items()->append($trailer);
     }
 
     public function requiredStyle(): array
@@ -164,42 +160,11 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
     }
 
     /**
-     * Edit | Delete of the row
+     * The actions of the item - Edit, the menu
      * @return void
      */
     protected function renderItemActions() : void
     {
-        $edit = $this->actions->getByAction("Edit");
-        if ($edit instanceof Action) {
-            $edit->render();
-        }
-
-        Action::PipeSeparator()->render();
-
-        $delete = $this->actions->getByAction("Delete");
-        if ($delete instanceof Action) {
-            $delete->render();
-        }
-    }
-
-    /**
-     * Position change actions of the row
-     * @return void
-     */
-    protected function renderTrailer() : void
-    {
-        $this->renderFooterAction("First");
-        $this->renderFooterAction("Previous");
-        $this->renderFooterAction("Next");
-        $this->renderFooterAction("Last");
-    }
-
-    public function renderFooterAction(string $action): void
-    {
-        $item = $this->actions->getByAction($action);
-        if ($item instanceof Action) {
-            $item->setContents("");
-            $item->render();
-        }
+        Action::RenderActionsMenu($this->actions->toArray());
     }
 }

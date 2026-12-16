@@ -42,12 +42,16 @@ class ResultViewHeader extends Container
         $buttonList->setComponentClass("icon list");
         $buttonList->setAttribute("key", Paginator::KEY_VIEW);
         $buttonList->setAttribute("onClick", "updateList(this)");
+        $buttonList->setAttribute("aria-label", tr("List"));
+        $buttonList->setTooltip(tr("List"));
         $this->viewMode->items()->append($buttonList);
 
         $buttonGrid = Button::TextButton("", "grid");
         $buttonGrid->setComponentClass("icon grid");
         $buttonGrid->setAttribute("key", Paginator::KEY_VIEW);
         $buttonGrid->setAttribute("onClick", "updateList(this)");
+        $buttonGrid->setAttribute("aria-label", tr("Grid"));
+        $buttonGrid->setTooltip(tr("Grid"));
         $this->viewMode->items()->append($buttonGrid);
 
         $this->viewMode->setRenderEnabled(false);

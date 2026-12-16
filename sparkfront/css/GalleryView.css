@@ -1,92 +1,96 @@
 @layer components {
 
-.GalleryView .viewport {
-    gap:0.5em;
+/*the admin galleries (GalleryView): the photos in a grid - each with its position and the actions of the lists
+  (Edit, the '⋯' menu: the moves, Delete); the photos are dragged to their place (ListOrder.js)*/
+.GalleryView.GridMode .viewport {
+    gap: 0.75em;
 }
 
 .GalleryViewItem {
-
     display: flex;
     flex-direction: column;
-
     box-sizing: border-box;
-
-    border:1px solid #cccccc;
-    gap:0.5em;
+    border: 1px solid #d9e0e7;
+    border-radius: 8px;
+    background: var(--theme-background, #ffffff);
+    overflow: hidden;
 }
 
 .GalleryViewItem .heading {
-    display: block;
-
-
-    color: black;
-    text-align:center;
-
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5em;
+    padding: 0.35em 0.5em;
+    border-bottom: 1px solid #e3e8ee;
+    color: #333333;
 }
 
-.GalleryViewItem .heading .item_position {
-
+.GalleryViewItem .heading .position {
+    font-weight: bold;
+    color: #52606d;
 }
 
 .GalleryViewItem .heading .item_actions {
-
+    margin-left: auto;
 }
 
 .GalleryViewItem .image_slot {
     position: relative;
-    width:256px;
-    height:256px;
-    align-content:center;
-    text-align:center;
-
-    border-top:1px solid #cccccc;
-    border-bottom:1px solid #cccccc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 256px;
+    height: 256px;
+    max-width: 100%;
 }
 
 .GalleryViewItem .image_slot IMG {
     object-fit: contain;
-    max-height:100%;
-    max-width:100%;
+    max-height: 100%;
+    max-width: 100%;
 }
 
-.GalleryViewItem .trailer {
-    display:flex;
-    justify-content: space-evenly;
-    flex-direction:row;
-    flex-wrap:wrap;
-
-    padding-bottom:0.5em;
-
+/*list / grid - buttons as those of the rows*/
+.GalleryView .ResultViewHeader .view_mode {
+    gap: 0.3em;
 }
 
-.GalleryViewItem .trailer .reposition_action {
-
+.GalleryView .ResultViewHeader .view_mode BUTTON.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--spark-action-menu-border, #c9d3df);
+    border-radius: 6px;
+    background: var(--spark-action-menu-background, #ffffff);
+    background-image: none;
+    cursor: pointer;
 }
 
-.GalleryViewItem .trailer [action] {
-    width:1.5em;
-    height:1.5em;
-
-    background-size:contain;
-
-    background-position: center center;
-
+.GalleryView .ResultViewHeader .view_mode BUTTON.icon::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    background-color: var(--spark-action-color, var(--theme-link));
+    mask: url("../images/list_actions/view_list.svg") center / contain no-repeat;
 }
 
-.GalleryViewItem .trailer [action="First"] {
-    background-image: url("../images/list_actions/item_move_top.png");
+.GalleryView .ResultViewHeader .view_mode BUTTON.icon.grid::before {
+    mask-image: url("../images/list_actions/view_grid.svg");
 }
 
-.GalleryViewItem .trailer [action="Last"] {
-    background-image: url("../images/list_actions/item_move_bottom.png");
+.GalleryView .ResultViewHeader .view_mode BUTTON.icon:hover {
+    background: var(--spark-action-menu-hover, #eaf2fb);
 }
 
-.GalleryViewItem .trailer [action="Previous"] {
-    background-image: url("../images/list_actions/item_move_left.png");
-}
-
-.GalleryViewItem .trailer [action="Next"] {
-    background-image: url("../images/list_actions/item_move_right.png");
+.GalleryView .ResultViewHeader .view_mode BUTTON.icon[aria-pressed="true"] {
+    background: var(--spark-action-menu-hover, #eaf2fb);
+    border-color: var(--spark-action-color, var(--theme-link));
 }
 
 }

@@ -327,61 +327,8 @@ class BeanList extends TemplateBeanContent
 
             $h_repos = new ChangePositionResponder($this->bean);
 
-            $bkey = $this->bean->key();
-
-            $paramCmd = new URLParameter(RequestResponder::KEY_COMMAND, ChangePositionResponder::class);
-            $paramItemId = new DataParameter("item_id", $bkey);
-            $paramType = new URLParameter("type", "");
-            //
-            $act->append(Action::RowSeparator());
-
-            $actionPrev = TemplateBeanContent::CreateAction("previous", tr("Previous"));
-            $paramType->setValue($actionPrev->getAction());
-            $actionPrev->getURL()->add($paramCmd);
-            $actionPrev->getURL()->add(clone $paramType);
-            $actionPrev->getURL()->add($paramItemId);
-            $actionPrev->setTooltip(tr("Move element one position backward"));
-            $act->append($actionPrev);
-
-            $act->append(Action::PipeSeparator());
-
-            $actionNext = TemplateBeanContent::CreateAction("next", tr("Next"));
-            $paramType->setValue($actionNext->getAction());
-            $actionNext->getURL()->add($paramCmd);
-            $actionNext->getURL()->add(clone $paramType);
-            $actionNext->getURL()->add($paramItemId);
-            $actionNext->setTooltip(tr("Move element one position forward"));
-            $act->append($actionNext);
-
-            $act->append(Action::RowSeparator());
-
-            $actionFirst = TemplateBeanContent::CreateAction("first", tr("First"));
-            $paramType->setValue($actionFirst->getAction());
-            $actionFirst->getURL()->add($paramCmd);
-            $actionFirst->getURL()->add(clone $paramType);
-            $actionFirst->getURL()->add($paramItemId);
-            $actionFirst->setTooltip(tr("Move element to first position"));
-            $act->append($actionFirst);
-
-            $act->append(Action::PipeSeparator());
-
-            $actionLast = TemplateBeanContent::CreateAction("last", tr("Last"));
-            $paramType->setValue($actionLast->getAction());
-            $actionLast->getURL()->add($paramCmd);
-            $actionLast->getURL()->add(clone $paramType);
-            $actionLast->getURL()->add($paramItemId);
-            $actionLast->setTooltip(tr("Move element to last position"));
-            $act->append($actionLast);
-
-            $act->append(Action::RowSeparator());
-
-            $actionPos = TemplateBeanContent::CreateAction("fixed", tr("Set Position"));
-            $paramType->setValue($actionPos->getAction());
-            $actionPos->getURL()->add($paramCmd);
-            $actionPos->getURL()->add(clone $paramType);
-            $actionPos->getURL()->add($paramItemId);
-            $actionPos->setTooltip(tr("Specify element position"));
-            $act->append($actionPos);
+            ChangePositionResponder::AppendActions($act, $this->bean->key(),
+                fn(string $name, string $label) => TemplateBeanContent::CreateAction($name, $label));
 
         }
 

@@ -19,6 +19,8 @@ class DynamicPagePhotosBean extends OrderedDataBean
     public function __construct()
     {
         parent::__construct("page_photos");
+        //the photos of each page in their order
+        $this->setPositionScope("dpID");
     }
 
 }

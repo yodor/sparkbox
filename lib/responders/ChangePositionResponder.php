@@ -1,6 +1,7 @@
 <?php
 include_once("responders/RequestResponder.php");
 include_once("dialogs/InputMessageDialog.php");
+include_once("components/Action.php");
 
 class InputPositionResponderScript extends InlineScript implements IPageComponent
 {
@@ -48,6 +49,36 @@ JS;
 }
 class ChangePositionResponder extends RequestResponder
 {
+    /**
+     * The position moves of a row (an OrderedDataBean list, a gallery): previous, next, first, last, fixed (the
+     * position asked in a dialog) - '$create' makes each action with its address (the list's page), the moves add
+     * this responder, the type and the row's key '$key'
+     * @param ActionCollection $actions
+     * @param string $key the key of the rows
+     * @param Closure $create fn(string $name, string $label) : Action
+     */
+    public static function AppendActions(ActionCollection $actions, string $key, Closure $create) : void
+    {
+        $moves = array(
+            "previous" => array(tr("Previous"), tr("Move element one position backward")),
+            "next" => array(tr("Next"), tr("Move element one position forward")),
+            "first" => array(tr("First"), tr("Move element to first position")),
+            "last" => array(tr("Last"), tr("Move element to last position")),
+            "fixed" => array(tr("Set Position"), tr("Specify element position")),
+        );
+        foreach ($moves as $name => [$label, $tooltip]) {
+            if ($name === "previous" || $name === "first" || $name === "fixed") $actions->append(Action::RowSeparator());
+            else $actions->append(Action::PipeSeparator());
+            $action = $create($name, $label);
+            if (!($action instanceof Action)) throw new Exception("Incorrect action");
+            $action->getURL()->add(new URLParameter(RequestResponder::KEY_COMMAND, ChangePositionResponder::class));
+            $action->getURL()->add(new URLParameter("type", $name));
+            $action->getURL()->add(new DataParameter("item_id", $key));
+            $action->setTooltip($tooltip);
+            $actions->append($action);
+        }
+    }
+
 
     protected int $item_id = -1;
     protected DBTableBean $bean;
