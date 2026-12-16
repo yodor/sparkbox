@@ -336,5 +336,9 @@ return array(
     'Drag to move' => 'Плъзнете, за да преместите',
     'Grid' => 'Мрежа',
     'No caption' => 'Без надпис',
+    'An element can not be under itself' => 'Елементът не може да е под себе си',
+    'An element can not go under one of its own children' => 'Елементът не може да отиде под свой поделемент',
+    'The element is already the first' => 'Елементът вече е първи',
+    'The element is already the last' => 'Елементът вече е последен',
     'Date Upload' => 'Дата на качване',
 );

@@ -3,6 +3,7 @@ include_once("beans/DBTableBean.php");
 include_once("sql/SQLSelect.php");
 include_once("sql/SQLUpdate.php");
 include_once("utils/Node.php");
+include_once("utils/language.php");
 
 /**
  * NestedSetBean implements the classic nested-set (lft/rgt) model for hierarchical data.
@@ -202,7 +203,7 @@ class NestedSetBean extends DBTableBean
         $node = $this->getNode($id);
 
         $brotherID = $this->getPreviousSiblingID($node);
-        if ($brotherID === -1) throw new Exception("Node is already at the first (leftmost) position among siblings");
+        if ($brotherID === -1) throw new Exception(tr("The element is already the first"));
 
         $brother = $this->getNode($brotherID);
 
@@ -259,7 +260,7 @@ class NestedSetBean extends DBTableBean
         $node = $this->getNode($id);
 
         $brotherID = $this->getNextSiblingID($node);
-        if ($brotherID === -1) throw new Exception("Node is already at the last (rightmost) position among siblings");
+        if ($brotherID === -1) throw new Exception(tr("The element is already the last"));
 
         $brother = $this->getNode($brotherID);
 
@@ -368,87 +369,128 @@ class NestedSetBean extends DBTableBean
     public function update(int $id, array $row, ?DBDriver $db = NULL) : int
     {
 
+        //no parentID in the row - its fields only (a row without it was moved to the top)
+        if (!array_key_exists("parentID", $row)) return parent::update($id, $row, $db);
+
         $node = $this->getNode($id);
         $new_parentID = (int)$row["parentID"];
 
-        if ($new_parentID == $id) throw new Exception("Can not re-parent to self");
+        if ($new_parentID == $id) throw new Exception(tr("An element can not be under itself"));
 
         if ($node->parentID() == $new_parentID) return parent::update($id, $row, $db);
 
         if ($new_parentID > 0 && $this->isChildOf($node, $new_parentID)) {
-            throw new Exception("Can not re-parent to child category");
+            throw new Exception(tr("An element can not go under one of its own children"));
         }
 
         $code = function(DBDriver $db) use($row, $new_parentID, $node)
         {
-            $new_lft = -1;
-
-            if ($new_parentID > 0) {
-                $parentNode = $this->getNode($new_parentID);
-                $new_lft = $parentNode->rgt();
-            } else {
-                //re-parent to top
-                $max_rgt = $this->getMaxRgt();
-                $new_lft = $max_rgt + 1;
-            }
-            //$new_rgt = $new_lft + $oldNode->size() - 1;
-
-            $extent = $node->size();
-            $distance = $new_lft - $node->lft();
-
-            $tmppos = $node->lft();
-
-            if ($distance < 0) {
-                $distance -= $extent;
-                $tmppos += $extent;
-            }
-
-            //make space
-            $update = SQLUpdate::Table($this->table);
-            $update->column("lft")->set("lft + :extent")->bind(":extent", $extent);
-            $update->where()->expression("lft >= :new_lft");
-            $update->where()->bind(":new_lft", $new_lft);
-            $db->query($update)->free();
-
-            $update = SQLUpdate::Table($this->table);
-            $update->column("rgt")->set("rgt + :extent")->bind(":extent", $extent);
-
-            $update->where()->expression("rgt >= :new_lft");
-            $update->where()->bind(":new_lft", $new_lft);
-            $db->query($update)->free();
-
-            //move into new space
-            $update = SQLUpdate::Table($this->table);
-            $update->column("lft")->set("lft + :distance_L")->bind(":distance_L", $distance);
-            $update->column("rgt")->set("rgt + :distance_R")->bind(":distance_R", $distance);
-
-            $update->where()->expression("(lft >= :temp_L AND rgt < :temp_R + :extent)");
-            $update->where()->bind(":temp_L", $tmppos);
-            $update->where()->bind(":temp_R", $tmppos);
-            $update->where()->bind(":extent", $extent);
-            $db->query($update)->free();
-
-            //remove old space
-            $update = SQLUpdate::Table($this->table);
-            $update->column("lft")->set("lft - :extent")->bind(":extent", $extent);
-
-            $update->where()->expression("lft > :nodeR");
-            $update->where()->bind(":nodeR", $node->rgt());
-            $db->query($update)->free();
-
-            $update = SQLUpdate::Table($this->table);
-            $update->column("rgt")->set("rgt - :extent")->bind(":extent", $extent);
-
-            $update->where()->expression("rgt > :nodeR");
-            $update->where()->bind(":nodeR", $node->rgt());
-            $db->query($update)->free();
-
+            //the last child of the new parent, or the last of the top level
+            $new_lft = ($new_parentID > 0) ? $this->getNode($new_parentID)->rgt() : $this->getMaxRgt() + 1;
+            $this->moveSubtree($node, $new_lft, $db);
             parent::update($node->id(), $row, $db);
-
         };
 
         return $this->handleTransaction($code, $db);
 
+    }
+
+    /**
+     * Moves the node '$id' (with its subtree) to a place: under '$parentID' (0 - the top level), before its child
+     * '$beforeID' (0 - as its last child). The drag and drop of the admin trees.
+     *
+     * @param int $id
+     * @param int $parentID the new parent - 0 the top level
+     * @param int $beforeID a child of '$parentID' the node goes before - 0 the last
+     * @param DBDriver|null $db
+     * @return void
+     * @throws Exception a move into the node itself or its subtree, a 'before' node not of that parent
+     */
+    public function moveTo(int $id, int $parentID, int $beforeID = 0, ?DBDriver $db = NULL) : void
+    {
+        $node = $this->getNode($id);
+        if ($parentID === $id || $beforeID === $id) throw new Exception(tr("An element can not be under itself"));
+        if ($parentID > 0 && $this->isChildOf($node, $parentID)) throw new Exception(tr("An element can not go under one of its own children"));
+
+        $before = null;
+        if ($beforeID > 0) {
+            $before = $this->getNode($beforeID);
+            if ($before->parentID() !== $parentID) throw new Exception("The node to move before is not a child of the parent");
+        }
+
+        $code = function (DBDriver $db) use ($node, $parentID, $before) {
+            if ($before instanceof Node) {
+                $new_lft = $before->lft();
+            }
+            else {
+                $new_lft = ($parentID > 0) ? $this->getNode($parentID)->rgt() : $this->getMaxRgt() + 1;
+            }
+            //at its place already (its own place, or right after it)
+            if ($new_lft !== $node->lft() && $new_lft !== $node->rgt() + 1) {
+                $this->moveSubtree($node, $new_lft, $db);
+            }
+            if ($node->parentID() !== $parentID) {
+                $update = SQLUpdate::Table($this->table);
+                $update->set("parentID", $parentID);
+                $update->where()->match($this->prkey, $node->id());
+                $db->query($update)->free();
+            }
+        };
+        $this->handleTransaction($code, $db);
+    }
+
+    /**
+     * The node '$node' with its subtree to the place '$new_lft' (its new lft - outside of the subtree): the numbers
+     * of the others make the space and close the old one. parentID is not changed here.
+     * @throws Exception
+     */
+    protected function moveSubtree(Node $node, int $new_lft, DBDriver $db) : void
+    {
+        $extent = $node->size();
+        $distance = $new_lft - $node->lft();
+
+        $tmppos = $node->lft();
+
+        if ($distance < 0) {
+            $distance -= $extent;
+            $tmppos += $extent;
+        }
+
+        //make space
+        $update = SQLUpdate::Table($this->table);
+        $update->column("lft")->set("lft + :extent")->bind(":extent", $extent);
+        $update->where()->expression("lft >= :new_lft");
+        $update->where()->bind(":new_lft", $new_lft);
+        $db->query($update)->free();
+
+        $update = SQLUpdate::Table($this->table);
+        $update->column("rgt")->set("rgt + :extent")->bind(":extent", $extent);
+        $update->where()->expression("rgt >= :new_lft");
+        $update->where()->bind(":new_lft", $new_lft);
+        $db->query($update)->free();
+
+        //move into new space
+        $update = SQLUpdate::Table($this->table);
+        $update->column("lft")->set("lft + :distance_L")->bind(":distance_L", $distance);
+        $update->column("rgt")->set("rgt + :distance_R")->bind(":distance_R", $distance);
+        $update->where()->expression("(lft >= :temp_L AND rgt < :temp_R + :extent)");
+        $update->where()->bind(":temp_L", $tmppos);
+        $update->where()->bind(":temp_R", $tmppos);
+        $update->where()->bind(":extent", $extent);
+        $db->query($update)->free();
+
+        //remove old space
+        $update = SQLUpdate::Table($this->table);
+        $update->column("lft")->set("lft - :extent")->bind(":extent", $extent);
+        $update->where()->expression("lft > :nodeR");
+        $update->where()->bind(":nodeR", $node->rgt());
+        $db->query($update)->free();
+
+        $update = SQLUpdate::Table($this->table);
+        $update->column("rgt")->set("rgt - :extent")->bind(":extent", $extent);
+        $update->where()->expression("rgt > :nodeR");
+        $update->where()->bind(":nodeR", $node->rgt());
+        $db->query($update)->free();
     }
 
     /**

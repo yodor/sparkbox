@@ -71,6 +71,11 @@ class BeanTree extends BeanList
         $view->setIterator($query);
         $view->getItemRenderer()->setLabelKey(array_keys($this->fields)[0]);
 
+        //drag and drop: a node before / after another, or into it (TreeOrder - ListOrder.js; ChangePositionResponder 'place')
+        $view->setAttribute("reorder", "tree");
+        SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ListOrder.js");
+        SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListOrder.css");
+
         $this->cmp = $view;
 
     }

@@ -86,6 +86,10 @@ class ChangePositionResponder extends RequestResponder
 
     protected int $position = -1;
 
+    //type 'place' of a tree
+    protected int $parent_id = 0;
+    protected int $before_id = 0;
+
     protected array $supported_content = array();
 
     public function __construct(DBTableBean $bean)
@@ -96,7 +100,8 @@ class ChangePositionResponder extends RequestResponder
             $this->supported_content = array("first", "last", "previous", "next", "fixed");
         }
         else if ($bean instanceof NestedSetBean) {
-            $this->supported_content = array("left", "right");
+            //place: under parent_id (0 the top level), before its child before_id (0 the last) - the drag and drop
+            $this->supported_content = array("left", "right", "place");
         }
         else {
             throw new Exception("Responder requires OrderedDataBean or NestedSetBean");
@@ -136,6 +141,12 @@ class ChangePositionResponder extends RequestResponder
             }
         }
 
+        if ($this->bean instanceof NestedSetBean && $this->type === "place") {
+            if (!$this->url->contains("parent_id")) throw new Exception("Parent not passed");
+            $this->parent_id = (int)$this->url->get("parent_id")->value();
+            $this->before_id = $this->url->contains("before_id") ? (int)$this->url->get("before_id")->value() : 0;
+        }
+
         if ($this->bean instanceof OrderedDataBean) {
             if (strcmp($this->type, "fixed") === 0) {
                 if ($this->position < 1) {
@@ -151,6 +162,8 @@ class ChangePositionResponder extends RequestResponder
         $result[] = "item_id";
         $result[] = "type";
         $result[] = "position";
+        $result[] = "parent_id";
+        $result[] = "before_id";
         return $result;
     }
 
@@ -164,6 +177,9 @@ class ChangePositionResponder extends RequestResponder
             }
             else if (strcmp($this->type, "right") === 0) {
                 $this->bean->moveRight($this->item_id);
+            }
+            else if ($this->type === "place") {
+                $this->bean->moveTo($this->item_id, $this->parent_id, $this->before_id);
             }
         }
 

@@ -257,3 +257,224 @@ document.addEventListener("DOMContentLoaded", () => {
         view.listOrder = new ListOrder(view);
     });
 });
+
+/**
+ * Drag and drop of an admin tree (BeanTree - NestedSetBean): a node with its branch goes before or after another
+ * node (the upper / lower quarter of its row) or into it as its last child (the middle) - a line shows the place, the
+ * node is outlined for 'into'. Drop: ChangePositionResponder 'place' (parent_id, before_id), the page reloads in
+ * place. Escape cancels, as a release away from the tree or onto the node's own branch.
+ *
+ * The tree: ul.NodeChilds > li.NodeOuter > .Node[nodeid] (+ ul.NodeChilds of its children).
+ */
+class TreeOrder {
+
+    constructor(view) {
+        this.view = view;
+        this.drag = null;
+        view.classList.add("Reorder");
+        view.addEventListener("pointerdown", (event) => this.start(event));
+        view.addEventListener("click", (event) => {
+            if (!this.dropped) return;
+            this.dropped = false;
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }, true);
+    }
+
+    /**
+     * The row of a node under '$element' - its links, buttons and the fold button stay what they are
+     */
+    handle(element) {
+        if (!(element instanceof Element)) return null;
+        if (element.closest("a[href], button, input, select, textarea, .Handle, .node_actions, [popover]")) return null;
+        const node = element.closest(".Node[nodeid]");
+        return (node && this.view.contains(node)) ? node : null;
+    }
+
+    static Item(node) {
+        return node.closest("li.NodeOuter");
+    }
+
+    /**
+     * The id of the parent of the node row '$node' (0 the top level)
+     */
+    static ParentID(node) {
+        const parent = TreeOrder.Item(node)?.parentElement?.closest("li.NodeOuter")?.querySelector(":scope > .Node[nodeid]");
+        return parent ? parent.getAttribute("nodeid") : "0";
+    }
+
+    /**
+     * The id of the next sibling of the node row '$node' ("0" none)
+     */
+    static NextID(node) {
+        let next = TreeOrder.Item(node)?.nextElementSibling;
+        while (next && !next.matches("li.NodeOuter")) next = next.nextElementSibling;
+        return next?.querySelector(":scope > .Node[nodeid]")?.getAttribute("nodeid") ?? "0";
+    }
+
+    start(event) {
+        if (event.button !== 0 || this.drag) return;
+        const node = this.handle(event.target);
+        if (!node) return;
+        event.preventDefault();
+        node.setPointerCapture(event.pointerId);
+        this.drag = {node: node, item: TreeOrder.Item(node), startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, moving: false, place: null, pointer: event.pointerId};
+
+        const move = (e) => this.move(e);
+        const end = (e) => this.end(e, true);
+        const cancel = (e) => this.end(e, false);
+        const key = (e) => { if (e.key === "Escape") this.end(e, false); };
+        this.drag.listeners = () => {
+            node.removeEventListener("pointermove", move);
+            node.removeEventListener("pointerup", end);
+            node.removeEventListener("pointercancel", cancel);
+            document.removeEventListener("keydown", key);
+        };
+        node.addEventListener("pointermove", move);
+        node.addEventListener("pointerup", end);
+        node.addEventListener("pointercancel", cancel);
+        document.addEventListener("keydown", key);
+    }
+
+    move(event) {
+        const drag = this.drag;
+        if (!drag) return;
+        drag.x = event.clientX;
+        drag.y = event.clientY;
+        if (!drag.moving) {
+            if (Math.abs(drag.x - drag.startX) < 4 && Math.abs(drag.y - drag.startY) < 4) return;
+            drag.moving = true;
+            this.view.classList.add("dragging");
+            drag.item.classList.add("dragged");
+            drag.line = document.createElement("div");
+            drag.line.className = "ListOrderLine";
+            document.body.append(drag.line);
+            this.scroll();
+        }
+        this.place();
+    }
+
+    /**
+     * The place under the pointer: {parent, before} and the line / the outline that shows it - null none
+     */
+    place() {
+        const drag = this.drag;
+        drag.into?.classList.remove("dropInto");
+        drag.into = null;
+        drag.place = null;
+        drag.line.hidden = true;
+
+        const nodes = [...this.view.querySelectorAll(".Node[nodeid]")].filter((n) => n.checkVisibility?.() ?? true);
+        const box = this.view.getBoundingClientRect();
+        const margin = 48;
+        const away = drag.x < box.left - margin || drag.x > box.right + margin || drag.y < box.top - margin || drag.y > box.bottom + margin;
+        this.view.classList.toggle("cancel", away);
+        if (away || nodes.length < 1) return;
+
+        //under the last row - the end of the top level
+        const last = nodes[nodes.length - 1].getBoundingClientRect();
+        if (drag.y > last.bottom + 6) {
+            const top = this.view.querySelector(":scope ul.NodeChilds > li.NodeOuter > .Node[nodeid] > a.Action") ?? nodes[0];
+            const left = top.getBoundingClientRect().left;
+            drag.place = {parent: "0", before: "0"};
+            drag.line.style.left = left + "px";
+            drag.line.style.width = Math.max(box.right - left, 40) + "px";
+            drag.line.style.top = (last.bottom + 2) + "px";
+            drag.line.hidden = false;
+            return;
+        }
+
+        //the row at the pointer's height (else the nearest)
+        let target = null, distance = Infinity;
+        for (const n of nodes) {
+            const r = n.getBoundingClientRect();
+            const d = (drag.y < r.top) ? r.top - drag.y : (drag.y > r.bottom ? drag.y - r.bottom : 0);
+            if (d < distance) { distance = d; target = n; }
+            if (d === 0) break;
+        }
+        //not into its own branch
+        if (!target || drag.item.contains(target)) {
+            this.view.classList.add("cancel");
+            return;
+        }
+        this.view.classList.remove("cancel");
+
+        const r = target.getBoundingClientRect();
+        const part = (drag.y - r.top) / Math.max(r.height, 1);
+        const id = target.getAttribute("nodeid");
+        let y;
+        if (part < 0.25) {
+            drag.place = {parent: TreeOrder.ParentID(target), before: id};
+            y = r.top;
+        }
+        else if (part > 0.75 && !(TreeOrder.Item(target).querySelector(":scope > ul.NodeChilds > li.NodeOuter"))) {
+            //after it (a node with children shown: its children come after it - 'into' then)
+            drag.place = {parent: TreeOrder.ParentID(target), before: TreeOrder.NextID(target)};
+            y = r.bottom;
+        }
+        else {
+            drag.place = {parent: id, before: "0"};
+            drag.into = target;
+            target.classList.add("dropInto");
+            return;
+        }
+        //the line at the level of the target
+        const label = target.querySelector(":scope > a.Action") ?? target;
+        const left = label.getBoundingClientRect().left;
+        drag.line.style.left = left + "px";
+        drag.line.style.width = Math.max(box.right - left, 40) + "px";
+        drag.line.style.top = (y - 1) + "px";
+        drag.line.hidden = false;
+    }
+
+    scroll() {
+        const drag = this.drag;
+        if (!drag || !drag.moving) return;
+        const edge = 40;
+        let step = 0;
+        if (drag.y < edge) step = -Math.ceil((edge - drag.y) / 4);
+        else if (drag.y > window.innerHeight - edge) step = Math.ceil((drag.y - (window.innerHeight - edge)) / 4);
+        if (step !== 0) {
+            window.scrollBy(0, step);
+            this.place();
+        }
+        drag.frame = requestAnimationFrame(() => this.scroll());
+    }
+
+    end(event, drop) {
+        const drag = this.drag;
+        if (!drag) return;
+        this.drag = null;
+        drag.listeners();
+        if (drag.frame) cancelAnimationFrame(drag.frame);
+        if (drag.node.hasPointerCapture?.(drag.pointer)) drag.node.releasePointerCapture(drag.pointer);
+        drag.line?.remove();
+        drag.into?.classList.remove("dropInto");
+        drag.item.classList.remove("dragged");
+        this.view.classList.remove("dragging", "cancel");
+        if (drag.moving) {
+            this.dropped = true;
+            setTimeout(() => this.dropped = false, 0);
+        }
+        if (!drop || !drag.moving || !drag.place) return;
+
+        //at its place already: the same parent, before its next sibling (or itself)
+        const id = drag.node.getAttribute("nodeid");
+        if (drag.place.parent === TreeOrder.ParentID(drag.node) && (drag.place.before === TreeOrder.NextID(drag.node) || drag.place.before === id)) return;
+
+        const url = new URL(location.href);
+        url.searchParams.set("responder", "ChangePositionResponder");
+        url.searchParams.set("type", "place");
+        url.searchParams.set("item_id", id);
+        url.searchParams.set("parent_id", drag.place.parent);
+        url.searchParams.set("before_id", drag.place.before);
+        this.view.classList.add("saving");
+        location.href = url.toString();
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".TreeView[reorder='tree']").forEach((view) => {
+        view.treeOrder = new TreeOrder(view);
+    });
+});

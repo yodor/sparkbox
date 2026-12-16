@@ -88,6 +88,56 @@
     pointer-events: none;
 }
 
+/*a tree (TreeOrder): the grip before the title of a node, its row is the handle*/
+.TreeView.Reorder .Node[nodeid] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.TreeView.Reorder .Node[nodeid] > a.Action::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 16px;
+    margin-right: 0.45em;
+    vertical-align: middle;
+    opacity: 0.45;
+    background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
+    background-size: 5px 5px;
+}
+
+.TreeView.Reorder .Node[nodeid]:hover > a.Action::before {
+    opacity: 0.9;
+}
+
+.TreeView.Reorder .Node[nodeid] :is(a[href], button, .Handle, .node_actions) {
+    cursor: pointer;
+}
+
+.TreeView.Reorder.dragging,
+.TreeView.Reorder.dragging * {
+    cursor: grabbing !important;
+}
+
+.TreeView.Reorder li.dragged > .Node,
+.TreeView.Reorder li.dragged > .NodeChilds {
+    opacity: 0.45;
+}
+
+/*into this node - as its last child*/
+.TreeView.Reorder .Node.dropInto {
+    outline: 2px solid var(--theme-link, #1a73e8);
+    outline-offset: 1px;
+    border-radius: 4px;
+    background: var(--spark-action-menu-hover, #eaf2fb);
+}
+
+.TreeView.Reorder.saving {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
 /*away from the list - released here, nothing moves*/
 .Reorder.dragging.cancel,
 .Reorder.dragging.cancel * {
