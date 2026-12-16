@@ -32,8 +32,15 @@ test("HTML fields: the paragraphs inside an element that is not allowed stay par
     assertSame("<p>Цена&nbsp;10 € &amp; „кавички“</p>", Spark::SanitizeInput("<p>Цена&nbsp;10 € &amp; „кавички“</p>", true));
     //removed with their content: scripts, styles; attributes: events, script addresses, embeds from other hosts
     assertSame("<p>A<a>l</a></p>", Spark::SanitizeInput("<p onclick=\"x()\">A<script>alert(1)</script><style>p{}</style><a href=\"javascript:x\">l</a></p>", true));
-    assertSame("<iframe></iframe><iframe src=\"https://www.youtube.com/embed/1\"></iframe>",
+    assertSame("<iframe></iframe><iframe src=\"https://www.youtube-nocookie.com/embed/1\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" title=\"YouTube\"></iframe>",
                Spark::SanitizeInput("<iframe src=\"https://evil.com/x\"></iframe><iframe src=\"https://www.youtube.com/embed/1\"></iframe>", true));
+});
+
+test("a YouTube player from the editor: the privacy-enhanced address, lazy, the referrer - its size and start kept", function () {
+    $saved = Spark::SanitizeInput("<p>Видео:<iframe src=\"https://www.youtube.com/embed/aqz-KE-bpKQ?start=30\" width=\"560\" height=\"314\" allowfullscreen=\"allowfullscreen\"></iframe></p>", true);
+    assertSame("<p>Видео:<iframe src=\"https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ?start=30\" width=\"560\" height=\"314\" allowfullscreen=\"allowfullscreen\" loading=\"lazy\" referrerpolicy=\"strict-origin-when-cross-origin\" title=\"YouTube\"></iframe></p>", $saved);
+    //saved again: the same
+    assertSame($saved, Spark::SanitizeInput($saved, true));
 });
 
 test("the editor schema comes from the same allow list", function () {

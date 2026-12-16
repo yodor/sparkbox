@@ -31,7 +31,7 @@ class InputSanitizer
     const array ALLOWED_ATTRIBUTES = array(
         "a"      => array("href", "title", "target", "rel"),
         "img"    => array("src", "alt", "title", "width", "height", "loading"),
-        "iframe" => array("src", "width", "height", "frameborder", "allow", "allowfullscreen", "title", "loading"),
+        "iframe" => array("src", "width", "height", "frameborder", "allow", "allowfullscreen", "title", "loading", "referrerpolicy"),
         "video"  => array("src", "width", "height", "controls", "poster", "preload", "title"),
         "*"      => array("class", "id", "style"),
     );
@@ -87,9 +87,29 @@ class InputSanitizer
                 continue;
             }
             self::cleanAttributes($element, $tag, $allowedDomains);
+            if ($tag === "iframe") self::YouTubeEmbed($element);
         }
 
         return trim($body->innerHTML);
+    }
+
+    /**
+     * A YouTube player (the editor's 'media' button makes it from a video link): the privacy-enhanced address
+     * (youtube-nocookie.com - no YouTube cookies before the visitor plays the video, as the cookie consent asks),
+     * loaded when it comes into view, with the referrer YouTube asks for (it refuses to play without one)
+     */
+    protected static function YouTubeEmbed(Dom\Element $iframe) : void
+    {
+        $src = (string)$iframe->getAttribute("src");
+        $parts = parse_url($src);
+        $host = strtolower((string)($parts["host"] ?? ""));
+        if (!in_array($host, array("youtube.com", "www.youtube.com", "www.youtube-nocookie.com"), true)) return;
+        if (!str_starts_with((string)($parts["path"] ?? ""), "/embed/")) return;
+
+        $iframe->setAttribute("src", "https://www.youtube-nocookie.com" . $parts["path"] . (isset($parts["query"]) ? "?" . $parts["query"] : ""));
+        if (!$iframe->hasAttribute("loading")) $iframe->setAttribute("loading", "lazy");
+        $iframe->setAttribute("referrerpolicy", "strict-origin-when-cross-origin");
+        if (!$iframe->hasAttribute("title")) $iframe->setAttribute("title", "YouTube");
     }
 
     /**

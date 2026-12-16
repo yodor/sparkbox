@@ -27,6 +27,16 @@ H1 {
 
 @layer core {
 
+/*a video player in a text (the editor's 'media' button - YouTube): as wide as it was set, at most the text's width,
+  in the shape of the video*/
+IFRAME[src*="youtube"] {
+    max-width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    border: 0;
+}
+
+
 :root {
     /*--spark-tooltip-background: rgba(5, 32, 55, 0.9);*/
     --spark-tooltip-background: rgba(0,0,0, 0.85);
