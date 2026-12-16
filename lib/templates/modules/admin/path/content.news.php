@@ -23,5 +23,6 @@ else {
         if (!($content instanceof BeanList)) throw new Exception("Incorrect event source - expecting BeanList");
         $content->tableView()->getColumn("item_photo")->setCellRenderer(new ImageCell());
         $content->tableView()->getColumn("item_date")->setCellRenderer(new DateCell());
+        $content->enableSelection();
     };
 }

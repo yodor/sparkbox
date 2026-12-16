@@ -330,4 +330,7 @@ return array(
     'Deleted: %s' => 'Изтрити: %s',
     'Unknown action' => 'Непознато действие',
     'Nothing is selected' => 'Нищо не е избрано',
+    'Updated: %s' => 'Променени: %s',
+    'Show' => 'Покажи',
+    'Hide' => 'Скрий',
 );

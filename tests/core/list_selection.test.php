@@ -1,11 +1,13 @@
 <?php
 /**
  * The selection of the admin lists: BulkActionResponder takes the ids of the list's own query only (the filter),
- * 'all' is the filtered list, POST only; DeleteBulkAction deletes them in one transaction.
+ * 'all' is the filtered list, POST only; DeleteBulkAction deletes them in one transaction, UpdateBulkAction sets fields;
+ * an action knows the whole list was asked for and can go elsewhere after.
  */
 include_once("pages/SparkPage.php");
 include_once("responders/BulkActionResponder.php");
 include_once("utils/bulk/DeleteBulkAction.php");
+include_once("utils/bulk/UpdateBulkAction.php");
 include_once("beans/DBTableBean.php");
 
 class TestSelectionBean extends DBTableBean
@@ -66,6 +68,57 @@ test("selection: the ids of the list only (its filter, not its page), 'all' the 
         try { selectionResponder($bean, array("responder" => BulkActionResponder::class, "bulk" => "drop"), array("all" => "1"))->process(); }
         catch (Exception $e) { $failed = true; }
         assertTrue($failed, "unknown action refused");
+    }
+    finally {
+        [$_GET, $_POST, $_REQUEST] = $saved;
+        $_SERVER["REQUEST_METHOD"] = $saved[3];
+        $_SERVER["QUERY_STRING"] = $saved[4];
+        $pdo->exec("DROP TABLE IF EXISTS `$table`");
+    }
+});
+
+test("selection: UpdateBulkAction sets the fields of the selected; an action learns 'the whole list' and where to go after", function () {
+    $table = "test_selection_" . bin2hex(random_bytes(3));
+    $pdo = TestPDO();
+    $saved = array($_GET, $_POST, $_REQUEST, $_SERVER["REQUEST_METHOD"] ?? null, $_SERVER["QUERY_STRING"] ?? null);
+    try {
+        $bean = new TestSelectionBean($table);
+        $ids = array();
+        foreach (array("A1", "A2", "B1") as $title) $ids[$title] = $bean->insert(array("title" => $title));
+
+        $responder = selectionResponder($bean, array("responder" => BulkActionResponder::class, "bulk" => "rename"), array("ids" => $ids["A2"] . "," . $ids["B1"]));
+        $responder->addAction(new UpdateBulkAction("rename", "Rename", array("title" => "Z")));
+        $responder->process();
+        $left = $pdo->query("SELECT title FROM `$table` ORDER BY sID")->fetchAll(PDO::FETCH_COLUMN);
+        assertSame(array("A1", "Z", "B1"), $left, "B1 is not in the list");
+
+        //an unknown field
+        $failed = false;
+        try { (new UpdateBulkAction("x", "X", array("nope" => 1)))->process(array($ids["A1"]), $bean); }
+        catch (Exception $e) { $failed = true; }
+        assertTrue($failed, "unknown field refused");
+
+        //the whole list, and the address after
+        $probe = new class extends BulkAction {
+            public ?bool $whole = null;
+            public function __construct() { parent::__construct("probe", "Probe"); }
+            public function process(array $ids, DBTableBean $bean) : string
+            {
+                $this->whole = $this->wholeList;
+                $this->successURL = "/after";
+                return "";
+            }
+        };
+        $responder = selectionResponder($bean, array("responder" => BulkActionResponder::class, "bulk" => "probe"), array("all" => "1"));
+        $responder->addAction($probe);
+        $responder->process();
+        assertSame(true, $probe->whole, "all=1 is the whole list");
+        assertSame("/after", $responder->getSuccessUrl());
+
+        $responder = selectionResponder($bean, array("responder" => BulkActionResponder::class, "bulk" => "probe"), array("ids" => (string)$ids["A1"]));
+        $responder->addAction($probe);
+        $responder->process();
+        assertSame(false, $probe->whole, "picked rows");
     }
     finally {
         [$_GET, $_POST, $_REQUEST] = $saved;

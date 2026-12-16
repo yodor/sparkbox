@@ -121,7 +121,9 @@ class BulkActionResponder extends RequestResponder
     {
         $keys = $this->listKeys();
         if (count($keys) < 1) throw new Exception(tr("Nothing is selected"));
+        $this->action->setWholeList($this->all);
         $message = $this->action->process($keys, $this->bean);
         if ($message !== "") Session::SetAlert($message);
+        if ($this->action->getSuccessURL() !== "") $this->setSuccessUrl($this->action->getSuccessURL());
     }
 }

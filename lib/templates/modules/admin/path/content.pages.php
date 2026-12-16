@@ -9,6 +9,7 @@ include_once("utils/DynamicPageRoles.php");
 include_once("utils/url/DynamicPageURL.php");
 include_once("templates/content/BeanEditor.php");
 include_once("templates/content/BeanList.php");
+include_once("utils/bulk/UpdateBulkAction.php");
 include_once("objects/events/TemplateEvent.php");
 include_once("templates/TemplateBeanContent.php");
 
@@ -89,5 +90,10 @@ else {
         $gallery = TemplateBeanContent::CreateAction("Photo Gallery", tr("Photo Gallery"), "gallery/");
         $gallery->getURL()->add(new DataParameter($content->getBean()->key()));
         $actions->append($gallery);
+
+        //Delete, Show / Hide for the selected pages
+        $bulk = $content->enableSelection();
+        $bulk->addAction(new UpdateBulkAction("show", tr("Show"), array("visible" => 1)));
+        $bulk->addAction(new UpdateBulkAction("hide", tr("Hide"), array("visible" => 0)));
     };
 }

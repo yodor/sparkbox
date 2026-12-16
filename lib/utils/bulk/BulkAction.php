@@ -15,6 +15,10 @@ abstract class BulkAction
     protected string $confirm = "";
     //the selection stays after the action (a download - the page stays)
     protected bool $keepSelection = false;
+    //the whole list was asked for ('select all', or nothing selected) - not the rows picked one by one
+    protected bool $wholeList = false;
+    //where to go after the action (set by process()) - "" back to the list
+    protected string $successURL = "";
 
     public function __construct(string $name, string $label, string $confirm = "")
     {
@@ -53,5 +57,26 @@ abstract class BulkAction
      * @return string
      * @throws Exception
      */
+    /**
+     * Set by the responder before process(): the whole (filtered) list, not single rows
+     */
+    public function setWholeList(bool $wholeList) : void
+    {
+        $this->wholeList = $wholeList;
+    }
+
+    public function isWholeList() : bool
+    {
+        return $this->wholeList;
+    }
+
+    /**
+     * Where the responder goes after process() - "" back to the list
+     */
+    public function getSuccessURL() : string
+    {
+        return $this->successURL;
+    }
+
     abstract public function process(array $ids, DBTableBean $bean) : string;
 }
