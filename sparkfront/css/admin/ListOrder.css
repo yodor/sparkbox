@@ -1,0 +1,83 @@
+@layer components {
+
+/*drag and drop ordering of an admin list (ListOrder.js): the position cell is the handle*/
+.TableView.Reorder .viewport > .Cell[column="position"]:not(.Header) {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.TableView.Reorder .viewport > .Cell[column="position"]:not(.Header)::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 16px;
+    margin-right: 0.4em;
+    vertical-align: middle;
+    opacity: 0.45;
+    /*the grip: two columns of dots*/
+    background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
+    background-size: 5px 5px;
+}
+
+.TableView.Reorder .viewport > .Cell[column="position"]:not(.Header):hover::before {
+    opacity: 0.9;
+}
+
+.TableView.Reorder.dragging,
+.TableView.Reorder.dragging * {
+    cursor: grabbing !important;
+}
+
+.TableView.Reorder .viewport > .Cell.dragged {
+    opacity: 0.45;
+}
+
+.TableView.Reorder.saving {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/*a gallery in its grid: the photo is the handle*/
+.GridMode.Reorder .viewport > .GalleryViewItem .image_slot {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.GridMode.Reorder .viewport > .GalleryViewItem IMG {
+    -webkit-user-drag: none;
+    pointer-events: none;
+}
+
+.GridMode.Reorder.dragging,
+.GridMode.Reorder.dragging * {
+    cursor: grabbing !important;
+}
+
+.GridMode.Reorder .viewport > .GalleryViewItem.dragged {
+    opacity: 0.45;
+}
+
+.GridMode.Reorder.saving {
+    opacity: 0.6;
+    pointer-events: none;
+}
+
+/*where the row goes (a gallery: a line beside the photo)*/
+.ListOrderLine {
+    position: fixed;
+    z-index: 1000;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--theme-link, #1a73e8);
+    pointer-events: none;
+}
+
+.ListOrderLine.vertical {
+    width: 4px;
+}
+
+}

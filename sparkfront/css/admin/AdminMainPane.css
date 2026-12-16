@@ -149,6 +149,12 @@
   list scrolls sideways in the box (not on phones - the page scrolls there). --admin-header-height: the sticky header above (AdminPage.js); the 6em are the
   padding of the pane and the pager*/
 @media (min-height: 480px) and (min-width: 700px) {
+    /*the lists scroll in their own box here - the pane is no scroll box (overflow-x: auto made it one in both
+      directions: a second scroll bar by a pixel of rounding - the categories tree - and the wheel caught by it)*/
+    .basePane .mainPane .base {
+            overflow: visible;
+        }
+
     .basePane .mainPane .TableView .viewport {
             max-height: calc(100dvh - var(--admin-header-height, 7em) - 6em);
             max-width: 100%;

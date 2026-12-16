@@ -89,6 +89,18 @@ class GalleryView extends Container
 
         if ($this->bean instanceof OrderedDataBean) {
             $view->setDefaultOrder(new OrderColumn("position", OrderDirection::ASC));
+
+            //drag and drop ordering (ListOrder.js): the photos in the grid, the position cells in the list
+            $view->setAttribute("reorder", $this->bean->key());
+            if ($view instanceof TableView) {
+                $cell = $view->getColumn("position")->getCellRenderer();
+                if ($cell instanceof TableCell) {
+                    $cell->addDataAttribute($this->bean->key());
+                    $cell->setTooltip(tr("Drag to move"));
+                }
+            }
+            SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ListOrder.js");
+            SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListOrder.css");
         }
 
         $view->getHeader()->getViewMode()->setRenderEnabled(true);

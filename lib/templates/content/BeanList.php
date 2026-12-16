@@ -430,6 +430,17 @@ class BeanList extends TemplateBeanContent
                     $this->cmp->removeColumn($this->query->key());
                 }
                 $this->cmp->getColumn("position")->setAlignClass("center");
+
+                //drag the position cell to move the row (ListOrder.js - the 'fixed' position of
+                //ChangePositionResponder); the row's id on the cell
+                $cell = $this->cmp->getColumn("position")->getCellRenderer();
+                if ($cell instanceof TableCell) {
+                    $cell->addDataAttribute($this->query->key());
+                    $cell->setTooltip(tr("Drag to move"));
+                    $this->cmp->setAttribute("reorder", $this->query->key());
+                    SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ListOrder.js");
+                    SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListOrder.css");
+                }
             }
 
         }
