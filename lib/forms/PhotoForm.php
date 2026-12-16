@@ -2,6 +2,9 @@
 include_once("forms/InputForm.php");
 include_once("input/DataInputFactory.php");
 
+/**
+ * A photo of a gallery: its caption and the photo (the banners have a link too - BannerForm)
+ */
 class PhotoForm extends InputForm
 {
 
@@ -14,9 +17,6 @@ class PhotoForm extends InputForm
         $this->addInput($field);
 
         $field = DataInputFactory::Create(InputType::SESSION_IMAGE, "photo", "Photo", 1);
-        $this->addInput($field);
-
-        $field = DataInputFactory::Create(InputType::TEXT, "link", "Link", 0);
         $this->addInput($field);
 
     }

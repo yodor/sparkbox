@@ -51,46 +51,34 @@
     max-width: 100%;
 }
 
-/*list / grid - buttons as those of the rows*/
-.GalleryView .ResultViewHeader .view_mode {
-    gap: 0.3em;
-}
-
-.GalleryView .ResultViewHeader .view_mode BUTTON.icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+/*the caption and the link under the photo*/
+.GalleryViewItem .details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2em;
+    width: 256px;
+    max-width: 100%;
     box-sizing: border-box;
-    width: 30px;
-    height: 30px;
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--spark-action-menu-border, #c9d3df);
-    border-radius: 6px;
-    background: var(--spark-action-menu-background, #ffffff);
-    background-image: none;
-    cursor: pointer;
+    padding: 0.4em 0.6em;
+    border-top: 1px solid #e3e8ee;
+    font-size: 0.9em;
 }
 
-.GalleryView .ResultViewHeader .view_mode BUTTON.icon::before {
-    content: "";
-    width: 18px;
-    height: 18px;
-    background-color: var(--spark-action-color, var(--theme-link));
-    mask: url("../images/list_actions/view_list.svg") center / contain no-repeat;
+.GalleryViewItem .details .caption,
+.GalleryViewItem .details .link {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
-.GalleryView .ResultViewHeader .view_mode BUTTON.icon.grid::before {
-    mask-image: url("../images/list_actions/view_grid.svg");
+.GalleryViewItem .details .none {
+    color: #9aa5b1;
+    font-style: italic;
 }
 
-.GalleryView .ResultViewHeader .view_mode BUTTON.icon:hover {
-    background: var(--spark-action-menu-hover, #eaf2fb);
-}
-
-.GalleryView .ResultViewHeader .view_mode BUTTON.icon[aria-pressed="true"] {
-    background: var(--spark-action-menu-hover, #eaf2fb);
-    border-color: var(--spark-action-color, var(--theme-link));
+.GalleryViewItem .details .link {
+    color: var(--theme-link);
+    font-size: 0.9em;
 }
 
 }

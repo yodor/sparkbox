@@ -22,6 +22,12 @@ class TableCell extends Container implements IDataResultProcessor
      */
     protected bool $escapeContents = false;
 
+    /**
+     * HTML before the value of each row - fn(array $data) : string (the checkbox of the selection - SelectCell)
+     * @var Closure|null
+     */
+    protected ?Closure $prefix = null;
+
     public function __construct(string $tagName = "div")
     {
         parent::__construct(false);
@@ -49,6 +55,14 @@ class TableCell extends Container implements IDataResultProcessor
         $this->escapeContents = $mode;
     }
 
+    /**
+     * HTML before the value of each row: fn(array $data) : string - null none
+     */
+    public function setPrefix(?Closure $prefix) : void
+    {
+        $this->prefix = $prefix;
+    }
+
     public function setData(array $data) : void
     {
         $value = (string)($data[$this->column->getName()] ?? "");
@@ -57,6 +71,9 @@ class TableCell extends Container implements IDataResultProcessor
         }
         else {
             $this->setContents($value);
+        }
+        if ($this->prefix instanceof Closure) {
+            $this->setContents(($this->prefix)($data) . $this->getContents());
         }
 
         foreach ($this->dataAttributes as $name => $value) {

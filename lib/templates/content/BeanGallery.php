@@ -13,7 +13,10 @@ class BeanGallery extends BeanList
     {
         parent::setBean($bean);
         //do nothing if query is null. GalleyView sets these during the CTOR call
-        $this->setListFields(array($this->bean->key() => "ID", "position" => "Position", "caption" => "Caption", "date_upload" => "Date Upload"));
+        $fields = array($this->bean->key() => "ID", "position" => "Position", "caption" => "Caption", "date_upload" => "Date Upload");
+        //the banners have a link
+        if ($this->bean->haveColumn("link")) $fields["link"] = "Link";
+        $this->setListFields($fields);
     }
 
     public function initialize(): void

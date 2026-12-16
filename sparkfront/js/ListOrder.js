@@ -1,7 +1,7 @@
 /**
  * Drag and drop ordering of an admin list of an OrderedDataBean: drag a row to its place (a line shows where), drop:
  * the row's 'fixed' position (ChangePositionResponder), the page reloads in place. Pointer events - the mouse, a
- * finger, a pen; Escape cancels. Only while the list shows the positions in their order (the default order, or the
+ * finger, a pen; Escape cancels, as a release away from the list (or at the row's own place). Only while the list shows the positions in their order (the default order, or the
  * position ascending). The menus keep the moves by steps.
  *
  *  - a list (TableView[reorder] - BeanList): the position cell is the handle; 'reorder' is the key of the rows, each
@@ -48,9 +48,9 @@ class ListOrder {
      */
     handle(element) {
         if (!(element instanceof Element)) return null;
+        //the checkbox of the selection (in the same cell), the links and buttons stay what they are
+        if (element.closest("input, a:not(.ImagePopup), button, select, textarea")) return null;
         if (this.grid) {
-            //the links and buttons of the item stay links
-            if (element.closest("a.Action, button, input, select, textarea")) return null;
             const item = element.closest(".GalleryViewItem[itemid]");
             return (item && item.parentElement === this.viewport) ? item : null;
         }
@@ -161,12 +161,23 @@ class ListOrder {
                     break;
                 }
             }
-            const box = this.viewport.getBoundingClientRect();
+            const list = this.viewport.getBoundingClientRect();
             const y = (target < rects.length) ? rects[target].top : rects[rects.length - 1].bottom;
-            drag.line.style.left = box.left + "px";
-            drag.line.style.width = Math.min(box.width, this.viewport.clientWidth || box.width) + "px";
-            drag.line.style.top = (Math.max(box.top, Math.min(box.bottom, y)) - 1) + "px";
+            drag.line.style.left = list.left + "px";
+            drag.line.style.width = Math.min(list.width, this.viewport.clientWidth || list.width) + "px";
+            drag.line.style.top = (Math.max(list.top, Math.min(list.bottom, y)) - 1) + "px";
         }
+        //released away from the list - no move (a way to cancel, as Escape)
+        //the box of the rows (a gallery's photos may not fill its width)
+        const box = this.grid ? {
+            left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)),
+            top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)),
+        } : this.viewport.getBoundingClientRect();
+        const margin = 48;
+        const away = drag.x < box.left - margin || drag.x > box.right + margin || drag.y < box.top - margin || drag.y > box.bottom + margin;
+        if (away) target = drag.index;
+        this.view.classList.toggle("cancel", away);
+
         drag.target = target;
         drag.line.hidden = (target === drag.index || target === drag.index + 1);
     }
@@ -201,7 +212,7 @@ class ListOrder {
         if (drag.cell.hasPointerCapture?.(drag.pointer)) drag.cell.releasePointerCapture(drag.pointer);
         drag.line?.remove();
         drag.cells?.forEach((item) => item.classList.remove("dragged"));
-        this.view.classList.remove("dragging");
+        this.view.classList.remove("dragging", "cancel");
         //the click that ends a drag is not a click on the item
         if (drag.moving) {
             this.dropped = true;

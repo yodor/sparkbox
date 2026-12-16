@@ -1,12 +1,9 @@
 <?php
 include_once("utils/ImageSizes.php");
 include_once("beans/DBTableBean.php");
-include_once("components/TableView.php");
 include_once("components/ItemView.php");
 
 include_once("components/renderers/items/GalleryViewItem.php");
-include_once("components/renderers/cells/ImageCell.php");
-include_once("components/renderers/cells/DateCell.php");
 
 include_once("components/renderers/IPhotoRenderer.php");
 include_once("responders/DeleteItemResponder.php");
@@ -21,10 +18,6 @@ class GalleryView extends Container
 
     protected ?AbstractResultView $view = null;
 
-    const int MODE_GRID = 1;
-    const int MODE_LIST = 2;
-
-    protected int $view_mode = GalleryView::MODE_GRID;
 
     protected ?ActionCollection $actions = null;
 
@@ -42,75 +35,29 @@ class GalleryView extends Container
             $qry = $this->bean->query($this->bean->key(), "position", "caption", "date_upload");
         }
 
-        if (Spark::strcmp_isset("view", "list")) {
+        //the photos in a grid (the list mode is gone - the grid has all: the order, the actions, the caption)
+        $view = new ItemView($qry);
+        $view->addClassName("GalleryView");
+        $view->addClassName("GridMode");
 
-            $view = new TableView($qry);
-            $view->addClassName("GalleryView");
-            $view->addClassName("ListMode");
-
-            $view->addColumn(new TableColumn("position", "#"));
-            $view->addColumn(new TableColumn("photo", "Photo"));
-            $view->addColumn(new TableColumn("caption", "Caption"));
-            $view->addColumn(new TableColumn("date_upload", "Date Upload"));
-
-            $renderer = new ImageCell();
-
-            $view->getColumn("photo")->setCellRenderer($renderer);
-            $view->getColumn("date_upload")->setCellRenderer(new DateCell());
-
-            $view->addColumn(new TableColumn("actions", "Actions"));
-
-            $act = new ActionsCell();
-            $act->setMenu(true);
-            $this->actions = $act->getActions();
-
-            $view->getColumn("actions")->setCellRenderer($act);
-
-            $this->view_mode = GalleryView::MODE_LIST;
-        }
-        else {
-
-            $view = new ItemView($qry);
-
-            $view->addClassName("GalleryView");
-            $view->addClassName("GridMode");
-
-            $renderer = new GalleryViewItem($this);
-            $renderer->setPhotoSize(ImageSize::Thumbnail);
-
-            $this->actions = $renderer->getActions();
-
-            $view->setItemRenderer($renderer);
-
-            $this->view_mode = GalleryView::MODE_GRID;
-
-        }
+        $renderer = new GalleryViewItem($this);
+        $renderer->setPhotoSize(ImageSize::Thumbnail);
+        $this->actions = $renderer->getActions();
+        $view->setItemRenderer($renderer);
+        //no list / grid, no sort fields
+        $view->getHeader()->setRenderEnabled(false);
 
         $this->view = $view;
 
         if ($this->bean instanceof OrderedDataBean) {
             $view->setDefaultOrder(new OrderColumn("position", OrderDirection::ASC));
 
-            //drag and drop ordering (ListOrder.js): the photos in the grid, the position cells in the list
+            //drag and drop ordering (ListOrder.js): the photos, by their grip or the photo itself
             $view->setAttribute("reorder", $this->bean->key());
-            if ($view instanceof TableView) {
-                $cell = $view->getColumn("position")->getCellRenderer();
-                if ($cell instanceof TableCell) {
-                    $cell->addDataAttribute($this->bean->key());
-                    $cell->setTooltip(tr("Drag to move"));
-                }
-            }
             SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ListOrder.js");
             SparkPage::Instance()->head()->addCSS(Spark::Get(Config::SPARK_LOCAL) . "/css/admin/ListOrder.css");
         }
 
-        //list / grid - also in the list (a TableView has no header by default)
-        $view->getHeader()->setRenderEnabled(true);
-        $view->getHeader()->getViewMode()->setRenderEnabled(true);
-        //the mode shown
-        foreach (array("list" => GalleryView::MODE_LIST, "grid" => GalleryView::MODE_GRID) as $name => $mode) {
-            $view->getHeader()->getViewMode()->items()->getByAction($name)?->setAttribute("aria-pressed", ($this->view_mode === $mode) ? "true" : "false");
-        }
         //the menus of the items (Action::RenderActionsMenu)
         SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ActionsMenu.js");
 
@@ -127,11 +74,6 @@ class GalleryView extends Container
         $arr = parent::requiredStyle();
         $arr[] = Spark::Get(Config::SPARK_LOCAL) . "/css/GalleryView.css";
         return $arr;
-    }
-
-    public function getViewMode() : int
-    {
-        return $this->view_mode;
     }
 
     public function getItemActions(): ?ActionCollection

@@ -105,11 +105,20 @@ class BeanList extends TemplateBeanContent
         //as the row action Delete (every list of a bean) - a list removes it with removeAction("delete")
         $this->bulk->addAction(new DeleteBulkAction());
 
-        $column = new TableColumn("select", "", TableColumn::ALIGN_CENTER);
-        $column->setSortable(false);
-        $column->setCellRenderer(new SelectCell($this->query->key()));
-        $column->setHeaderCellRenderer(new SelectHeaderCell($this->bulk));
-        $this->cmp->prependColumn($column);
+        //the checkboxes in the first column - the ID, the # of an ordered list (before the value); else their own
+        $attached = false;
+        foreach (array($this->query->key(), "position") as $name) {
+            if (!$this->cmp->haveColumn($name)) continue;
+            $attached = SelectCell::Attach($this->cmp->getColumn($name), $this->query->key(), $this->bulk);
+            break;
+        }
+        if (!$attached) {
+            $column = new TableColumn("select", "", TableColumn::ALIGN_CENTER);
+            $column->setSortable(false);
+            $column->setCellRenderer(new SelectCell($this->query->key()));
+            $column->setHeaderCellRenderer(new SelectHeaderCell($this->bulk));
+            $this->cmp->prependColumn($column);
+        }
 
         //the question of the actions; the bar, the selection kept while paging
         new ConfirmMessageDialog();

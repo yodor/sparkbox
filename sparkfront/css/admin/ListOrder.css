@@ -39,7 +39,29 @@
     pointer-events: none;
 }
 
-/*a gallery in its grid: the photo is the handle*/
+/*a gallery in its grid: the grip before the position, the heading and the photo are the handle*/
+.GridMode.Reorder .viewport > .GalleryViewItem .heading .position::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 16px;
+    margin-right: 0.4em;
+    vertical-align: middle;
+    opacity: 0.55;
+    background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
+    background-size: 5px 5px;
+}
+
+.GridMode.Reorder .viewport > .GalleryViewItem .heading:hover .position::before {
+    opacity: 1;
+}
+
+.GridMode.Reorder .viewport > .GalleryViewItem .heading {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
 .GridMode.Reorder .viewport > .GalleryViewItem .image_slot {
     cursor: grab;
     touch-action: none;
@@ -64,6 +86,12 @@
 .GridMode.Reorder.saving {
     opacity: 0.6;
     pointer-events: none;
+}
+
+/*away from the list - released here, nothing moves*/
+.Reorder.dragging.cancel,
+.Reorder.dragging.cancel * {
+    cursor: no-drop !important;
 }
 
 /*where the row goes (a gallery: a line beside the photo)*/

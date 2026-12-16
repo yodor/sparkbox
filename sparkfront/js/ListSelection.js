@@ -17,7 +17,7 @@ class ListSelection {
         this.key = "ListSelection:" + ListSelection.ListKey();
         this.load();
 
-        this.boxes = [...view.querySelectorAll(".Cell[column='select'] input.select")];
+        this.boxes = [...view.querySelectorAll(".viewport > .Cell input.select")];
         this.pageBox = view.querySelector("input.select_page");
 
         this.boxes.forEach((box) => {

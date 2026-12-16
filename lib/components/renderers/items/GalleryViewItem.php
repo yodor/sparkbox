@@ -14,7 +14,8 @@ include_once("components/ImagePopup.php");
  *   position ('#n' when the row has a position)
  *   item_actions - as the rows of the lists: Edit, the rest in the '⋯' menu (Action::RenderActionsMenu - the moves,
  *   Delete)
- * image_slot (ImagePopup - dragged to move it in the order: ListOrder.js)
+ * image_slot (ImagePopup - dragged to move it in the order, as the grip of the heading: ListOrder.js)
+ * details - the caption, the link (when the table has one: the banners)
  */
 
 class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPhotoRenderer
@@ -43,6 +44,9 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
      */
     protected ?URLParameter $urlparam = null;
 
+    protected string $caption = "";
+    protected string $link = "";
+
     protected Container $positionBox;
     protected Component $positionText;
 
@@ -68,6 +72,8 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
         $this->positionText->setTagName("span");
         $this->positionText->setComponentClass("");
         $this->positionBox->items()->append($this->positionText);
+        //the grip of the ordered galleries (ListOrder.js)
+        $this->positionBox->setTooltip(tr("Drag to move"));
         $heading->items()->append($this->positionBox);
 
         $itemActions = new ClosureComponent($this->renderItemActions(...), true, false);
@@ -76,6 +82,10 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
 
         $this->items()->append($heading);
         $this->items()->append($this->image_popup);
+
+        $details = new ClosureComponent($this->renderDetails(...), true, false);
+        $details->setComponentClass("details");
+        $this->items()->append($details);
     }
 
     public function requiredStyle(): array
@@ -121,6 +131,9 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
             $this->position = $data["position"];
         }
 
+        $this->caption = trim((string)($data["caption"] ?? ""));
+        $this->link = trim((string)($data["link"] ?? ""));
+
         $this->actions->setData($data);
 
     }
@@ -157,6 +170,19 @@ class GalleryViewItem extends DataIteratorItem implements IActionCollection, IPh
         $this->positionText->setText("#" . $this->position);
 
         parent::renderImpl();
+    }
+
+    /**
+     * The caption and the link of the photo (as text - none: a dash, the place kept for the grid)
+     */
+    protected function renderDetails() : void
+    {
+        $caption = ($this->caption !== "") ? htmlspecialchars($this->caption, ENT_QUOTES) : "<span class='none'>" . htmlspecialchars(tr("No caption"), ENT_QUOTES) . "</span>";
+        echo "<div class='caption'>$caption</div>";
+        if ($this->link !== "") {
+            $link = htmlspecialchars($this->link, ENT_QUOTES);
+            echo "<a class='link' href='$link' target='_blank' rel='noopener' title='$link'>$link</a>";
+        }
     }
 
     /**

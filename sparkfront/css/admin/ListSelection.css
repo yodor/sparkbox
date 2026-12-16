@@ -1,8 +1,8 @@
 @layer components {
 
-/*the selection of an admin list (ListSelection.js): the checkbox column pinned on the left, the bar in the page
-  header*/
-.basePane .mainPane .TableView .viewport > .Cell[column="select"] {
+/*the selection of an admin list (ListSelection.js): the checkboxes in the first column (the ID, the # of an ordered
+  list - before the value; or a column of their own) pinned on the left, the bar in the page header*/
+.basePane .mainPane .TableView .viewport > .Cell[selection] {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -11,7 +11,7 @@
     vertical-align: middle;
 }
 
-.basePane .mainPane .TableView .viewport > .Cell[column="select"][parity="odd"] {
+.basePane .mainPane .TableView .viewport > .Cell[selection][parity="odd"] {
     background-color: var(--theme-surface);
 }
 
@@ -20,12 +20,21 @@
     background-color: #e7e7e7;
 }
 
-.TableView .Cell[column="select"] INPUT[type="checkbox"] {
+.TableView .Cell[selection] INPUT[type="checkbox"] {
     width: 18px;
     height: 18px;
     margin: 0;
     cursor: pointer;
     vertical-align: middle;
+}
+
+/*before the value of the cell*/
+.TableView .Cell[selection]:not([column="select"]) {
+    white-space: nowrap;
+}
+
+.TableView .Cell[selection]:not([column="select"]) INPUT[type="checkbox"] {
+    margin-right: 0.45em;
 }
 
 .SelectionBar {

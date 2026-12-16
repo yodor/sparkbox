@@ -335,5 +335,6 @@ return array(
     'Hide' => 'Скрий',
     'Drag to move' => 'Плъзнете, за да преместите',
     'Grid' => 'Мрежа',
+    'No caption' => 'Без надпис',
     'Date Upload' => 'Дата на качване',
 );
