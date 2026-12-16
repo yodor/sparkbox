@@ -52,6 +52,9 @@ class BeanTree extends BeanList
         $view = new NestedSetTreeView();
 
         $ir = new TextTreeItem();
+        $ir->setMenu(true);
+        //places the menus (the components' scripts are listed when they are made - before the menu was set)
+        SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ActionsMenu.js");
 
         $view->setItemRenderer($ir);
 

@@ -155,8 +155,10 @@ abstract class OrderedDataBean extends DBTableBean
         Debug::ErrorLog("ID[$id] - reposition $pos -> " . ($pos - 1));
 
         $code = function (DBDriver $db) use ($id, $pos) {
+            //parked at 0 while the neighbour moves - positions start at 1, and an unsigned position column
+            //(dynamic_pages, brands) refuses -1 (the move was rolled back)
             $update = new SQLUpdate($this->select);
-            $update->set("position", -1);
+            $update->set("position", 0);
             $update->where()->match($this->prkey, $id);
             $db->query($update)->free();
 
@@ -188,8 +190,10 @@ abstract class OrderedDataBean extends DBTableBean
 
         $code = function (DBDriver $db) use ($id, $pos) {
 
+            //parked at 0 while the neighbour moves - positions start at 1, and an unsigned position column
+            //(dynamic_pages, brands) refuses -1 (the move was rolled back)
             $update = new SQLUpdate($this->select);
-            $update->set("position", -1);
+            $update->set("position", 0);
             $update->where()->match($this->prkey, $id);
             $db->query($update)->free();
 

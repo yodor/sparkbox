@@ -1,5 +1,94 @@
 @layer components {
 
+/*the row actions as a menu (Action::RenderActionsMenu - the admin lists and trees): Edit a button, the rest in the
+  popover of '⋯' (ActionsMenu.js places it); --spark-action-menu-* to restyle*/
+.ActionsMenu {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.ActionsMenu > .Action.button,
+.ActionsMenu > button.more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    margin: 0;
+    border: 1px solid var(--spark-action-menu-border, #c9d3df);
+    border-radius: 6px;
+    background: var(--spark-action-menu-background, #ffffff);
+    color: var(--spark-action-color, var(--theme-link));
+    cursor: pointer;
+    font: inherit;
+}
+
+.ActionsMenu > .Action.button:hover,
+.ActionsMenu > button.more:hover,
+.ActionsMenu > button.more:focus-visible {
+    background: var(--spark-action-menu-hover, #eaf2fb);
+}
+
+/*an icon only - the text stays for the tooltip (aria-label), hidden*/
+.ActionsMenu > .Action.button {
+    font-size: 0;
+    color: transparent;
+    background-image: none;
+}
+
+.ActionsMenu > .Action.button[action="Edit"]::before {
+    content: "";
+    width: 18px;
+    height: 18px;
+    flex: none;
+    background-color: var(--spark-action-color, var(--theme-link));
+    mask: url("../images/list_actions/edit.svg") center / contain no-repeat;
+}
+
+.ActionsMenu > .list {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 0.4em 0;
+    min-width: 13em;
+    max-height: calc(100dvh - 16px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    border: 1px solid var(--spark-action-menu-border, #c9d3df);
+    border-radius: 8px;
+    background: var(--spark-action-menu-background, #ffffff);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.18);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.ActionsMenu > .list .Action {
+    display: block;
+    padding: 0.45em 1em;
+    background-image: none;
+}
+
+.ActionsMenu > .list .Action:hover,
+.ActionsMenu > .list .Action:focus-visible {
+    background-color: var(--spark-action-menu-hover, #eaf2fb);
+}
+
+.ActionsMenu > .list .Action[action="Delete"] {
+    /*important: the lists and trees style their actions outside the layers*/
+    color: var(--spark-action-menu-danger, #b42318) !important;
+}
+
+.ActionsMenu > .list HR {
+    border: 0;
+    border-top: 1px solid #e3e8ee;
+    margin: 0.3em 0;
+}
+
 .Action {
     /* the link color of the actions: the theme link color, or --spark-action-color */
     color: var(--spark-action-color, var(--theme-link));

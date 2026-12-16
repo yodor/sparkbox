@@ -99,6 +99,26 @@
         overflow-x: auto;
     }
 
+/*the actions column stays on the right edge - in reach on phones and in wide lists (the list scrolls sideways under it)*/
+.basePane .mainPane .TableView .viewport > .Cell[column="actions"] {
+        position: sticky;
+        right: 0;
+        z-index: 1;
+        /*solid - the list passes under it; the stripes of the rows kept*/
+        background-color: var(--theme-background, #ffffff);
+        box-shadow: -6px 0 8px -6px rgba(0, 0, 0, 0.25);
+        white-space: nowrap;
+    }
+
+.basePane .mainPane .TableView .viewport > .Cell[column="actions"][parity="odd"] {
+        background-color: var(--theme-surface);
+    }
+
+.basePane .mainPane .TableView .viewport > .Cell.Header[column="actions"] {
+        z-index: 2;
+        background-color: #e7e7e7;
+    }
+
 /*a long list in a box of the screen's height: the column titles stay on top, the pager under it stays in view; a wide
   list scrolls sideways in the box (not on phones - the page scrolls there). --admin-header-height: the sticky header above (AdminPage.js); the 6em are the
   padding of the pane and the pager*/

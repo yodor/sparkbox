@@ -15,6 +15,7 @@ class TextTreeItem extends NestedSetItem implements IActionCollection
      * @var ActionCollection
      */
     protected ActionCollection $actions;
+    protected bool $menu = false;
 
     /**
      * @var Action
@@ -74,7 +75,12 @@ class TextTreeItem extends NestedSetItem implements IActionCollection
 
         $renderer = function(ClosureComponent $cmp) : void {
             if ($this->actions->count() < 1) return;
-            Action::RenderActions($this->actions->toArray());
+            if ($this->menu) {
+                Action::RenderActionsMenu($this->actions->toArray());
+            }
+            else {
+                Action::RenderActions($this->actions->toArray());
+            }
         };
 
         $actions = new ClosureComponent($renderer);
@@ -140,6 +146,14 @@ class TextTreeItem extends NestedSetItem implements IActionCollection
     public function getKeyRelatedCount() : string
     {
         return $this->key_related_count;
+    }
+
+    /**
+     * The actions of a node as a menu - Action::RenderActionsMenu() (the admin trees - BeanTree)
+     */
+    public function setMenu(bool $mode) : void
+    {
+        $this->menu = $mode;
     }
 
     public function setActions(ActionCollection $actions) : void

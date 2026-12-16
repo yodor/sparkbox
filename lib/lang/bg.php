@@ -317,4 +317,5 @@ return array(
     'Maximum file size' => 'Максимален размер на файл',
     'Maximum upload size' => 'Максимален общ размер за качване',
     'Memory limit' => 'Лимит на паметта',
+    'More actions' => 'Още действия',
 );

@@ -361,6 +361,9 @@ class BeanList extends TemplateBeanContent
         }
 
         $act = new ActionsCell();
+        $act->setMenu(true);
+        //places the menus (the components' scripts are listed when they are made - before the menu was set)
+        SparkPage::Instance()->head()->addJS(Spark::Get(Config::SPARK_LOCAL) . "/js/ActionsMenu.js");
         $itemActions = $act->getActions();
         $this->initItemActions($itemActions);
 

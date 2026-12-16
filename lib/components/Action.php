@@ -3,6 +3,7 @@ include_once("utils/url/URL.php");
 include_once("utils/url/URLParameter.php");
 include_once("utils/url/DataParameter.php");
 include_once("components/renderers/items/DataIteratorItem.php");
+include_once("utils/language.php");
 
 class Action extends DataIteratorItem
 {
@@ -152,6 +153,57 @@ class Action extends DataIteratorItem
                 echo "<span class='separator'> | </span>";
             }
         }
+    }
+
+    //the ids of the action menus of a page
+    protected static int $menuCount = 0;
+
+    /**
+     * The actions of a row as a menu (the admin lists and trees): the actions named in '$inline' as buttons (Edit - an
+     * icon), the others in the menu of the '⋯' button (a popover - the page adds ActionsMenu.js: BeanList, BeanTree), in three groups: the
+     * position (previous, next, first, last, fixed; Up, Down in the trees), the others in their order, Delete. The
+     * separators are for the old layout and are left out, as are the actions disabled for the row (check code).
+     *
+     * @param array $actions Action
+     * @param array $inline the names of the actions shown as buttons
+     */
+    public static function RenderActionsMenu(array $actions, array $inline = array("Edit")) : void
+    {
+        $positions = array("previous", "next", "first", "last", "fixed", "Up", "Down");
+        $buttons = array();
+        $position = array();
+        $others = array();
+        $last = array();
+        foreach ($actions as $item) {
+            if (!($item instanceof Action)) continue;
+            $name = $item->getAction();
+            if ($name === "Row" || $name === "Pipe" || !$item->isRenderEnabled()) continue;
+            if (in_array($name, $inline, true)) $buttons[] = $item;
+            else if (in_array($name, $positions, true)) $position[] = $item;
+            else if ($name === "Delete") $last[] = $item;
+            else $others[] = $item;
+        }
+        $groups = array_values(array_filter(array($position, $others, $last), fn($group) => count($group) > 0));
+
+        echo "<div class='ActionsMenu'>";
+        foreach ($buttons as $item) {
+            $item->addClassName("button");
+            $item->render();
+        }
+        if (count($groups) > 0) {
+            $id = "ActionsMenu" . (++Action::$menuCount);
+            $label = Spark::AttributeValue(tr("More actions"));
+            echo "<button type='button' class='more' popovertarget='$id' aria-label='$label' title='$label'>";
+            echo "<svg viewBox='0 0 24 24' width='18' height='18' fill='currentColor' aria-hidden='true'><circle cx='5' cy='12' r='2'/><circle cx='12' cy='12' r='2'/><circle cx='19' cy='12' r='2'/></svg>";
+            echo "</button>";
+            echo "<div class='list' id='$id' popover>";
+            foreach ($groups as $index => $group) {
+                if ($index > 0) echo "<hr>";
+                foreach ($group as $item) $item->render();
+            }
+            echo "</div>";
+        }
+        echo "</div>";
     }
 
     public function setAction(string $action) : void
