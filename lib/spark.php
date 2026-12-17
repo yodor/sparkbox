@@ -476,20 +476,40 @@ final class Spark {
         Spark::Set(Config::SITE_TITLE, "Default SparkBox Site");
     }
 
+    /**
+     * The cache folder of the site: <parent of the app>/sparkcache/<app folder>, created when missing.
+     * When the user of the web server can not create it or write in it (the folder above belongs to another user),
+     * a folder of the site in the system temp folder - logged, the site keeps working; an exception only if that
+     * one fails too
+     * @return string
+     * @throws Exception
+     */
     final static public function CachePath() : string
     {
+        $appPath = (string)Spark::Get(Config::APP_PATH);
+        $appFolder = basename($appPath);
+        $result = dirname($appPath) . DIRECTORY_SEPARATOR . "sparkcache" . DIRECTORY_SEPARATOR . $appFolder;
 
-        $appFolder = basename(Spark::Get(Config::APP_PATH));
-        $parentFolder = dirname(Spark::Get(Config::APP_PATH));
-        $result = $parentFolder . DIRECTORY_SEPARATOR . "sparkcache" . DIRECTORY_SEPARATOR . $appFolder;
+        if (Spark::UsableFolder($result)) return $result;
 
-        if (!file_exists($result)) {
-            Debug::ErrorLog("Creating app root cache folder: " . $result);
-            @mkdir($result, 0777, TRUE);
-            if (!file_exists($result)) throw new Exception("Unable to create cache folder: " . $result);
+        $fallback = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "sparkcache-" . Spark::Hash($appPath, "xxh3", 8) . DIRECTORY_SEPARATOR . $appFolder;
+        Debug::ErrorLog("Cache folder '$result' can not be created or written by this process (uid "
+            . (function_exists("posix_geteuid") ? posix_geteuid() : getmyuid()) . ") - using '$fallback'. Create it writable for the web server: mkdir -p $result; chmod 0777 $result");
+        if (Spark::UsableFolder($fallback)) return $fallback;
+
+        throw new Exception("Unable to create cache folder: " . $result);
+    }
+
+    /**
+     * A folder that exists (created when missing) and this process can write in
+     */
+    final static public function UsableFolder(string $folder) : bool
+    {
+        if (!is_dir($folder)) {
+            @mkdir($folder, 0777, true);
+            if (!is_dir($folder)) return false;
         }
-
-        return $result;
+        return is_writable($folder);
     }
 
     static private function CheckStatic(string $name) : void

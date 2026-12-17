@@ -138,33 +138,26 @@ class MenuBar extends Component {
         //show in-front of the others
         this.element.style.zIndex = "100";
 
+        //selected first: the hover style can change the item's border, the sub menu is placed by it
+        this.setItemSelected(item, true);
+
         const subMenu = item.querySelector(".ItemList.Submenu");
 
         if (subMenu?.childNodes.length>0) {
 
+            //'left' and 'top' of an absolute box count from the padding edge of the item - inside its border:
+            //take the border off, so the sub menu starts right at the item's edge (a gap closed it on the way down)
             const pos = new Point(0,0);
-            const rect = item.getBoundingClientRect()
-
-            // Computed style gives us margin values (always in px when retrieved)
-            const style = window.getComputedStyle(item);
-            const marginTop    = parseFloat(style.marginTop);
-            const marginBottom = parseFloat(style.marginBottom);
-            const marginLeft   = parseFloat(style.marginLeft);
-            const marginRight  = parseFloat(style.marginRight);
-            const borderTop = parseFloat(style.borderTop);
-            const borderBottom = parseFloat(style.borderBottom);
-            const borderLeft = parseFloat(style.borderLeft);
-            const borderRight = parseFloat(style.borderRight);
 
             if (item.closest(".ItemList.Submenu")) {
                 //open submenu to the right
-                pos.x = rect.width - marginRight - borderRight;
-                pos.y = 0;
+                pos.x = item.offsetWidth - item.clientLeft;
+                pos.y = -item.clientTop;
             }
             else {
                 //open submenu down below
-                pos.x = 0;
-                pos.y = rect.height - marginBottom - borderBottom;
+                pos.x = -item.clientLeft;
+                pos.y = item.offsetHeight - item.clientTop;
             }
 
             subMenu.setAttribute("open", "");
@@ -173,8 +166,6 @@ class MenuBar extends Component {
             subMenu.style.top = pos.y + "px";
 
         }
-
-        this.setItemSelected(item, true);
 
     }
 

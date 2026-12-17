@@ -322,6 +322,7 @@ class SiteDeployment
 
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
         $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
+        $this->say("  - " . $this->cacheNote());
         $this->say("  - git init in the folder (.gitignore keeps config/dbconfig.php and the links out)");
         if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
         return true;
@@ -390,9 +391,23 @@ class SiteDeployment
 
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
         $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
+        $this->say("  - " . $this->cacheNote());
         $this->say("  - the content: the seed of the manifest is in; the rest from the admin or a dump of the live database");
         if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
         return true;
+    }
+
+    /**
+     * The cache folder of the site - the web server makes it on the first request, in the folder above the site
+     */
+    protected function cacheNote() : string
+    {
+        $app = ($this->appPath !== "") ? $this->appPath : $this->folder;
+        $cache = dirname($app) . "/sparkcache/" . basename($app);
+        if (is_dir($cache)) return "the cache folder: $cache (there already - the web server writes in it)";
+        return "the cache folder $cache is made by the site on its first request; if the web server can not write in "
+            . dirname($cache, 2) . ": mkdir -p $cache and make it the web server's (chown, or chmod 0777) - else the site"
+            . " uses a folder in the system temp and logs it";
     }
 
     /**
@@ -1137,13 +1152,20 @@ class SiteDeployment
     protected function seedContent(SiteManifest $manifest, string $baseDir) : void
     {
         Spark::Set(Config::DEFAULT_LOCALE, $manifest->locale);
-        //the writes of rows with files move their version markers (StorageVersion) under the cache folder of the
-        //site - without the app path of the site the cache path is empty and the markers went to the root folder
-        if (Spark::Get(Config::APP_PATH) === "") {
-            if ($this->appPath === "") $this->appPath = $this->folder;
-            Spark::Set(Config::APP_PATH, $this->appPath);
+        //the writes of rows with files move their version markers (StorageVersion) under the cache path - never the
+        //cache folder of the site: made by the user of this command, the web server could not write in it. The seed
+        //only adds rows (new ids, no markers yet) - the site makes their markers itself; these are thrown away
+        if (Spark::Get(Config::CACHE_PATH) === "") {
+            $cache = sys_get_temp_dir() . DIRECTORY_SEPARATOR . "sparkdeploy-" . getmypid();
+            Spark::Set(Config::CACHE_PATH, $cache);
+            register_shutdown_function(function () use ($cache) {
+                if (!is_dir($cache)) return;
+                $items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($cache, FilesystemIterator::SKIP_DOTS),
+                                                       RecursiveIteratorIterator::CHILD_FIRST);
+                foreach ($items as $item) $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname());
+                @rmdir($cache);
+            });
         }
-        if (Spark::Get(Config::CACHE_PATH) === "") Spark::Set(Config::CACHE_PATH, Spark::CachePath());
         //the pages and the layer's content first: the menu links to them (page:<title>, category:<names>)
         $this->seedPages($manifest, $baseDir);
         $this->seedLayerContent($manifest, $baseDir);
