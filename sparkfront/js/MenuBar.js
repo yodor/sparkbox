@@ -38,6 +38,18 @@ class MenuBar extends Component {
          */
         this.toggle = null;
 
+        /**
+         * The sub menus waiting to close: item => timer - the mouse can leave an item and come back in this time
+         * @type {Map<HTMLElement, number>}
+         */
+        this.leaveTimers = new Map();
+
+        /**
+         * How long an open sub menu stays after the mouse leaves its item (ms)
+         * @type {number}
+         */
+        this.leaveDelay = 300;
+
     }
     isTouchEnabled() {
         return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (navigator.msMaxTouchPoints > 0);
@@ -107,7 +119,7 @@ class MenuBar extends Component {
     leaveAll() {
 
         this.itemList.querySelectorAll(".Item").forEach((barItem)=>{
-            this.menuLeave(barItem);
+            this.closeItem(barItem);
         });
 
     }
@@ -134,6 +146,13 @@ class MenuBar extends Component {
      * @param item {HTMLElement} .Item
      */
     menuEnter(item) {
+
+        //back in time: the item (and the items it is under) stay open
+        this.cancelLeave(item);
+        //another item of the same list: its sub menu closes now - one sub menu open at a time
+        item.parentElement?.querySelectorAll(":scope > .Item").forEach((other) => {
+            if (other !== item && (this.leaveTimers.has(other) || other.classList.contains("Hover"))) this.closeItem(other);
+        });
 
         //show in-front of the others
         this.element.style.zIndex = "100";
@@ -171,22 +190,52 @@ class MenuBar extends Component {
 
 
     /**
-     *
+     * The mouse left the item: an open sub menu closes after leaveDelay (entering another item of the list closes it
+     * at once), an item without one now
      * @param mitem {HTMLElement}
      */
     menuLeave(mitem) {
 
+        if (!mitem.querySelector(".ItemList.Submenu[open]")) {
+            this.closeItem(mitem);
+            return;
+        }
+        this.cancelLeave(mitem);
+        this.leaveTimers.set(mitem, window.setTimeout(() => this.closeItem(mitem), this.leaveDelay));
+    }
+
+    /**
+     * Stop the pending close of the item and of the items it is under
+     * @param item {HTMLElement}
+     */
+    cancelLeave(item) {
+        for (let node = item; node && node !== this.element; node = node.parentElement) {
+            if (!this.leaveTimers.has(node)) continue;
+            window.clearTimeout(this.leaveTimers.get(node));
+            this.leaveTimers.delete(node);
+        }
+    }
+
+    /**
+     * Close the item now - its sub menus, its hover
+     * @param mitem {HTMLElement}
+     */
+    closeItem(mitem) {
+
+        if (this.leaveTimers.has(mitem)) {
+            window.clearTimeout(this.leaveTimers.get(mitem));
+            this.leaveTimers.delete(mitem);
+        }
+
         mitem.querySelectorAll(".ItemList.Submenu").forEach((item)=> {
             item.removeAttribute("open");
         });
-
-        //remove the inline z-index
-        this.element.style.zIndex = "";
+        mitem.querySelectorAll(".Item.Hover").forEach((item)=> this.setItemSelected(item, false));
 
         this.setItemSelected(mitem, false);
+
+        //remove the inline z-index when nothing is open
+        if (!this.element.querySelector(".ItemList.Submenu[open]")) this.element.style.zIndex = "";
     }
-
-
-
 
 }
