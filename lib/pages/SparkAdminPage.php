@@ -182,8 +182,11 @@ class SparkAdminPage extends SparkPage implements IObserver
 
         $this->setName($name);
 
-        //push even if unnamed page?
-        $this->navigation->push($this->getName());
+        //one entry a page of the admin: its path, an editor apart from its list - not the title (the variants of two
+        //products are one page: a list reached by the browser's own back, not pushed again, left the first product's
+        //page before the second one's - the back arrow went there, not to the list)
+        $key = Module::Active()->getPath() . (isset($_GET["editID"]) ? "?editID" : "");
+        $this->navigation->push($key);
 
 
     }
