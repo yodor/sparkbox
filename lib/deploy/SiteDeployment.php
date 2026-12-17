@@ -38,6 +38,10 @@ class SiteDeployment
     public string $folder = "";
     public string $dbName = "";
     public string $dbPass = "";
+    /**
+     * The user of the database when its name is not the database's (--dbuser) - else the database name
+     */
+    public string $dbUser = "";
     public string $dbHost = "localhost";
     public string $dbPort = "3306";
     public string $adminEmail = "";
@@ -96,10 +100,11 @@ class SiteDeployment
     {
         $tool = $this->layer() . "/tools/deploy.php";
         return "Usage:\n"
-            . "  php $tool --title=\"Site Title\" --folder=<empty folder> [--db=<name>:<password>] [--dbhost=<host>[:<port>]]\n"
-            . "        [--admin=<email>:<password>] [--theme=light] [--language=en] [--locale=en-us]\n"
+            . "  php $tool --title=\"Site Title\" --folder=<empty folder> [--db=<name>:<password>] [--dbuser=<user>]\n"
+            . "        [--dbhost=<host>[:<port>]] [--admin=<email>:<password>] [--theme=light] [--language=en] [--locale=en-us]\n"
             . "        [--timezone=Europe/Sofia] [--sparkbox=<path>] [--app=<path>]\n"
-            . "      a new site in an empty (or new) folder - the database name is also its user\n"
+            . "      a new site in an empty (or new) folder - the database name is also its user unless --dbuser;\n"
+            . "      the host 'localhost' that refuses is tried as 127.0.0.1 (the server sees a socket and TCP as two hosts)\n"
             . "  php $tool --update --folder=<site root> [--write] [--remove-links] [--force] [--sparkbox=<path>] [--app=<path>]\n"
             . "      the SparkBox part of an existing site root again - a dry run without --write\n"
             . "  php $tool --manifest=<file> --folder=<empty folder> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
@@ -148,7 +153,9 @@ class SiteDeployment
             $this->title = $this->manifest->title;
         }
         if ($this->creating() && trim($this->title) === "") throw new Exception("--title is required");
-        if ($this->adminEmail !== "" && $this->dbName === "") throw new Exception("--admin needs --db (the administrators are in the database)");
+        //--install takes the database of the folder's config/dbconfig.php when there is one (a deploy stopped at the database)
+        $haveConfig = $this->install && is_file($this->folder . "/config/dbconfig.php");
+        if ($this->adminEmail !== "" && $this->dbName === "" && !$haveConfig) throw new Exception("--admin needs --db (the administrators are in the database)");
     }
 
     /**
@@ -174,6 +181,7 @@ class SiteDeployment
             case "title": $this->title = (string)$value; $this->described[] = $name; break;
             case "folder": $this->folder = rtrim((string)$value, "/"); break;
             case "db": [$this->dbName, $this->dbPass] = $pair($value, "db"); break;
+            case "dbuser": $this->dbUser = trim((string)$value); break;
             case "dbhost":
                 $parts = explode(":", (string)$value, 2);
                 $this->dbHost = $parts[0];
@@ -497,7 +505,7 @@ class SiteDeployment
             "\$prop = new DBConfig();",
             "\$prop->driverClass = \"PDO\";",
             "\$prop->database = " . var_export($this->dbName, true) . ";",
-            "\$prop->user = " . var_export($this->dbName, true) . ";",
+            "\$prop->user = " . var_export(($this->dbUser !== "") ? $this->dbUser : $this->dbName, true) . ";",
             "\$prop->pass = " . var_export($this->dbPass, true) . ";",
             "\$prop->host = " . var_export($this->dbHost, true) . ";",
             "\$prop->port = " . var_export($this->dbPort, true) . ";",
@@ -960,8 +968,10 @@ class SiteDeployment
     protected function database() : bool
     {
         if (!$this->connect()) {
-            $this->warn("create the database '$this->dbName' (user '$this->dbName') in the hosting panel, then run this again"
-                . ($this->install ? " (--install leaves what is there)" : " in a new folder, or add the administrator in Settings > Admins"));
+            //the files are written - the rest (tables, administrator, seed) from the same folder once it connects
+            $this->warn("then: php " . $this->layer() . "/tools/deploy.php --install --folder=$this->folder"
+                . (($this->adminEmail !== "") ? " --admin=$this->adminEmail:<password>" : "")
+                . " - the tables, the administrator and the seed; the files there stay");
             return false;
         }
         $this->say("  connected");
@@ -1016,12 +1026,69 @@ class SiteDeployment
 
         try {
             DBManager::Driver();
+            return true;
         }
         catch (Exception $e) {
-            $this->warn("no connection (" . $e->getMessage() . ")");
-            return false;
+            $error = $e;
         }
-        return true;
+
+        //'localhost' is the socket of the server and 127.0.0.1 is TCP - MySQL / MariaDB match them as two hosts
+        //(two accounts of one user, a socket path the PHP of the command line does not know)
+        $props = DBManager::Get(DBConfig::DEFAULT_NAME);
+        if ($props->host === "localhost") {
+            $props->host = "127.0.0.1";
+            try {
+                DBManager::Driver();
+                $file = $this->folder . "/config/dbconfig.php";
+                $count = 0;
+                $content = preg_replace('/(\$prop->host\s*=\s*)([\'"])localhost\2\s*;/', '${1}\'127.0.0.1\';',
+                                        (string)file_get_contents($file), 1, $count);
+                if ($count === 1 && file_put_contents($file, $content) !== false) {
+                    $this->say("  'localhost' refused (" . $this->connectionError($error) . ") - 127.0.0.1 connects: config/dbconfig.php has it now");
+                }
+                else {
+                    $this->warn("'localhost' refused, 127.0.0.1 connects - set it as the host in config/dbconfig.php");
+                }
+                return true;
+            }
+            catch (Exception $e) {
+                $props->host = "localhost";
+            }
+        }
+
+        $this->warn("no connection (" . $error->getMessage() . ")");
+        $this->warn($this->connectionHint($error, $props));
+        return false;
+    }
+
+    /**
+     * The MySQL error code of a connection error ('SQLSTATE[HY000] [1044] ...') - 0 if it has none
+     */
+    protected function connectionCode(Exception $e) : int
+    {
+        return preg_match('/\[(\d{4})\]/', $e->getMessage(), $match) ? (int)$match[1] : 0;
+    }
+
+    protected function connectionError(Exception $e) : string
+    {
+        $code = $this->connectionCode($e);
+        return ($code > 0) ? "error $code" : "no connection";
+    }
+
+    /**
+     * What to do about a connection error - from its code
+     */
+    protected function connectionHint(Exception $e, DBConfig $props) : string
+    {
+        return match ($this->connectionCode($e)) {
+            1044 => "the user '$props->user' has no rights on the database '$props->database': in the hosting panel the user"
+                    . " is added to that database (hPanel: both names carry the account prefix - u123456789_name; --dbuser="
+                    . " when the user's name is not the database's)",
+            1045 => "the user '$props->user' or its password is wrong (hPanel: the user name carries the account prefix)",
+            1049 => "there is no database '$props->database' - create it in the hosting panel (hPanel: with the account prefix)",
+            2002, 2005, 2006 => "no server at '$props->host:$props->port' - the host of the panel: --dbhost=<host>[:<port>]",
+            default => "check config/dbconfig.php - the database, the user, the password and the host of the hosting panel",
+        };
     }
 
     //the seed ----------------------------------------------------------------------------------------------------
