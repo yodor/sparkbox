@@ -204,6 +204,30 @@ test("limited access administrator sees and opens only the sections of its roles
     assertSame(302, $status, "early responder bypassed the access check");
 });
 
+test("limited access: the administrators page is for full access only; early responders only on full access", function () {
+    [$status] = adminPost("path=%2Fsettings%2Fadmins&editID=-1", array(
+        "email" => "settings@core.test", "fullname" => "Settings", "password" => "settings-pass", "password_compare" => "settings-pass",
+        "access_level" => "Limited Access", "role" => array("Settings", "Content"), "SubmitForm" => "AdminUserForm"));
+    assertSame(302, $status, "limited account not created");
+    $cookies = loginCookies("settings@core.test", "settings-pass");
+    assertTrue($cookies !== "", "limited administrator cannot log in");
+
+    [$status] = httpRequest("admin/index.php", "path=%2Fsettings%2Fseo", array("Cookie" => $cookies), "/admin/index.php?path=%2Fsettings%2Fseo");
+    assertSame(200, $status, "a page of its section");
+    foreach (array("settings%2Fadmins", "settings%2Fadmins%2Fsomething") as $path) {
+        [$status, $headers] = httpRequest("admin/index.php", "path=%2F$path&editID=1", array("Cookie" => $cookies), "/admin/index.php?path=%2F$path");
+        assertSame(302, $status, "$path not denied");
+        assertTrue(str_ends_with($headers["location"] ?? "", "/admin/home"), $headers["location"] ?? "");
+    }
+
+    //an early responder called by its name on a page that does not create it: not answered for a limited one
+    $query = "path=%2Fhome&JSONRequest=1&responder=ImageUploadResponder";
+    [, , $body] = httpRequest("admin/index.php", $query, array("Cookie" => $cookies), "/admin/index.php?$query");
+    assertTrue(str_contains($body, "No responder is registered"), "an early responder answered on the home page:\n" . substr($body, 0, 300));
+    [, , $body] = httpRequest("admin/index.php", $query, array("Cookie" => coreAdminCookies()), "/admin/index.php?$query");
+    assertTrue(!str_contains($body, "No responder is registered"), "full access: the early responder answers:\n" . substr($body, 0, 300));
+});
+
 test("the settings menu: languages without the phrase translator", function () {
     [, , $body] = httpRequest("admin/index.php", "path=%2Fhome", array("Cookie" => coreAdminCookies()), "/admin/index.php?path=%2Fhome");
     assertTrue(str_contains($body, "/admin/settings/languages'"), "languages link missing");

@@ -27,7 +27,15 @@ $module->accessCheck = function (string $path) use ($module) : bool {
     $level = $context->getData()->get(AdminAuthenticator::SESSION_DATA_ACCESS_LEVEL);
     if (strcmp((string)$level, AdminAuthenticator::ACCESS_LIMITED) !== 0) return true;
 
-    $section = explode("/", Module::FormatPath($path, "/", false))[0] ?? "";
+    //the responders of the pages it opens only: an early responder is created by its name on any path (the import
+    //of the products called on the home page)
+    $module->earlyResponders = false;
+
+    $parts = explode("/", Module::FormatPath($path, "/", false));
+    //the administrators and their access - full access only (a limited one would give itself full access)
+    if (($parts[0] ?? "") === "settings" && ($parts[1] ?? "") === "admins") return false;
+
+    $section = $parts[0] ?? "";
     if (in_array($section, array("", "home", "login", "logout", "password"))) return true;
 
     $roles = $context->getData()->get(AdminAuthenticator::SESSION_DATA_ENABLED_ROLES);

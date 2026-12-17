@@ -86,6 +86,12 @@ class Module
     public ?Closure $accessCheck = null;
 
     /**
+     * The responders that answer before the page (RequestResponder::EarlyProcessing) - false: only those the page of
+     * the path creates (an access check may limit them: early ones are created by name, whatever the path)
+     */
+    public bool $earlyResponders = true;
+
+    /**
      * Alert shown at the login page when a path needs login (translated with tr()). Empty: no alert - for
      * modules where the login is a normal step (the checkout cashier). Set from the module init.php.
      * @var string
@@ -922,7 +928,7 @@ class Module
         }
 
         //responders that do not need the page answer here - the page is not created at all
-        if (!is_null($config->getAuthContext())) {
+        if (!is_null($config->getAuthContext()) && $config->earlyResponders) {
             $config->processEarlyResponder();
         }
 
