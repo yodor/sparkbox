@@ -110,7 +110,7 @@ class SiteDeployment
             . "  php $tool --validate --manifest=<file>\n"
             . "      a manifest checked and shown - what a new site from it would be; nothing is built (docs/site-brief.md)\n"
             . "  php $tool --seed --folder=<site root>\n"
-            . "      the content of the manifest's seed (pages, menu, categories, config) - what is there already stays\n"
+            . "      the content of the manifest's seed (pages, menu, config and the layer's: the catalog) - what is there stays\n"
             . "  php $tool --check --folder=<site root>\n"
             . "      where the files of the site and its " . SiteManifest::FILE . " disagree - nothing is changed\n"
             . "  php $tool --adopt --folder=<site root> [--write] [--force]\n"
@@ -1070,17 +1070,26 @@ class SiteDeployment
     protected function seedContent(SiteManifest $manifest, string $baseDir) : void
     {
         Spark::Set(Config::DEFAULT_LOCALE, $manifest->locale);
+        //the writes of rows with files move their version markers (StorageVersion) under the cache folder of the
+        //site - without the app path of the site the cache path is empty and the markers went to the root folder
+        if (Spark::Get(Config::APP_PATH) === "") {
+            if ($this->appPath === "") $this->appPath = $this->folder;
+            Spark::Set(Config::APP_PATH, $this->appPath);
+        }
+        if (Spark::Get(Config::CACHE_PATH) === "") Spark::Set(Config::CACHE_PATH, Spark::CachePath());
         //the pages and the layer's content first: the menu links to them (page:<title>, category:<names>)
         $this->seedPages($manifest, $baseDir);
-        $this->seedLayerContent($manifest);
+        $this->seedLayerContent($manifest, $baseDir);
         $this->seedMenu($manifest);
         $this->seedConfig($manifest);
     }
 
     /**
-     * The content of a layer (the store: the categories) - before the menu
+     * The content of a layer (the store: the catalog) - before the menu
+     * @param SiteManifest $manifest
+     * @param string $baseDir the folder the seed files are relative to
      */
-    protected function seedLayerContent(SiteManifest $manifest) : void
+    protected function seedLayerContent(SiteManifest $manifest, string $baseDir) : void
     {
     }
 
@@ -1200,12 +1209,15 @@ class SiteDeployment
     }
 
     /**
-     * The key of the row of '$bean' matching '$columns' (column => value) - 0 for none
+     * The key of the row of '$bean' matching '$columns' (column => value; null: IS NULL) - 0 for none
      */
-    protected static function SeedFind(DBTableBean $bean, array $columns) : int
+    public static function SeedFind(DBTableBean $bean, array $columns) : int
     {
         $query = $bean->query($bean->key());
-        foreach ($columns as $column => $value) $query->stmt->where()->match($column, $value);
+        foreach ($columns as $column => $value) {
+            if (is_null($value)) $query->stmt->where()->expression("$column IS NULL");
+            else $query->stmt->where()->match($column, $value);
+        }
         $query->stmt->limit(1);
         $query->exec();
         $row = $query->next();

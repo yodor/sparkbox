@@ -49,6 +49,13 @@ class SiteManifest
     public array $seed = array();
 
     /**
+     * The seed entries a layer adds (the store: brands, sections, classes, options, products, category_photos) - it
+     * checks them itself (its deployment); the core knows pages, menu, categories, config
+     * @var string[]
+     */
+    public static array $LayerSeedKeys = array();
+
+    /**
      * The settings that are lifted to their own entries of the manifest (title, locale)
      */
     const array LIFTED = array("Config::SITE_TITLE", "Config::DEFAULT_LOCALE");
@@ -122,8 +129,9 @@ class SiteManifest
      */
     protected function checkSeed() : void
     {
-        $unknown = array_diff(array_keys($this->seed), array("pages", "menu", "categories", "config"));
-        if (count($unknown) > 0) throw new Exception("manifest 'seed': pages, menu, categories, config - not " . implode(", ", $unknown));
+        $known = array_merge(array("pages", "menu", "categories", "config"), SiteManifest::$LayerSeedKeys);
+        $unknown = array_diff(array_keys($this->seed), $known);
+        if (count($unknown) > 0) throw new Exception("manifest 'seed': " . implode(", ", $known) . " - not " . implode(", ", $unknown));
         foreach ($this->seed["pages"] ?? array() as $page) {
             if (!is_array($page) || trim((string)($page["title"] ?? "")) === "") throw new Exception("manifest seed 'pages': each a title");
             if (isset($page["file"])) SiteManifest::CheckSeedFile((string)$page["file"]);

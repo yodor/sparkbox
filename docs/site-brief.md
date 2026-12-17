@@ -56,6 +56,26 @@ A store only:
 | Does a product come in variants (a colour, a size) with their own price or stock? | `catalog.disabled`: `variants` when not | |
 | The categories, as a tree | `seed.categories` | `"Books" => array("Novels", "Poetry"), "Gifts"` - at most 50 characters a name. |
 
+### 2a. The catalog (a store, optional)
+
+The first products can come with the brief - for a demo, or a small shop that starts with its own list. Everything
+is optional and added once (a second seed keeps what is there).
+
+| What | The manifest | Example |
+|---|---|---|
+| Brands, with a line of text | `seed.brands` | `"Acme" => "Tools since 1950"` (or only the names) |
+| Sections | `seed.sections` | `array("New", "Promotions")` |
+| Options of every product (main options) | `seed.options` | `"Wrapping" => array("Standard", "Gift")` |
+| Classes: the properties (with a unit) and the options of a kind of product | `seed.classes` | `"Book" => array("attributes" => array("Author", "Pages" => "p."), "options" => array("Cover" => array("Soft", "Hard")))` |
+| A photo of a top category (its banner) | `seed.category_photos` | `"Books" => array("seed/catalog/books.webp")` |
+| The products | `seed.products` | below |
+
+A product: `name`, `category` (`Books/Novels`), `price`, and optionally `promo_price`, `stock`, `brand`, `class`,
+`sections`, `description` (HTML), `features` (lines), `seo_title`, `seo_description`, `photos` (files next to the manifest),
+`attributes` (property => value, of its class), `options` (an option of the product alone => its values) and
+`variants` - option => the values it is sold in, of its class, its own or the main ones. A value can carry photos:
+`"Colour" => array("White", "Blue" => array("seed/catalog/tee-blue.webp"))` - choosing Blue shows that photo.
+
 ### 3. The pages
 
 The text of each page (a draft is fine - it is edited in the admin later). One page per row:
