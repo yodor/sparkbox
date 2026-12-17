@@ -1,5 +1,7 @@
 <?php
-class SparkFile {
+include_once("utils/url/IVersion.php");
+
+class SparkFile implements IVersion {
 
     protected string $filename = "";
     protected string $path = "";
@@ -276,6 +278,17 @@ class SparkFile {
         $result = @filemtime($this->getAbsoluteFilename());
         if ($result === FALSE) throw new Exception("File not found or not readable: ".$this->getAbsoluteFilename());
         return $result;
+    }
+
+    /**
+     * The version of the file (IVersion): base36 of its modification time - '' when it does not exist
+     * @return string
+     */
+    public function token() : string
+    {
+        $time = @filemtime($this->getAbsoluteFilename());
+        if ($time === false) return "";
+        return base_convert((string)$time, 10, 36);
     }
 
     /**
