@@ -80,6 +80,12 @@ value - `seo` `meta_description`, `store_config` `phone_text` ...). Each item on
 item by its link under its parent, a category by its name under its parent, a value by its key: what is there
 (also edited in the admin) is never replaced.
 
+**A site from a brief** - `docs/site-brief.md` is what a "make me a site" request needs to say (the name, the address,
+the language, store or not, the pages, the menu, the contacts); a filled brief becomes the manifest and its seed
+files (the demo store: `sparkstore/dist/store-demo/brief.md` → `manifest.php`). `--validate --manifest=<file>` checks
+a manifest before anything is built - the settings, the routes, the page files, the menu links - and shows the site
+it describes.
+
 **A site from its repository** - the repo of a site holds its code and its manifest (`class/`, `css/`,
 `config/manifest.php`, `config/seed/` ...); on a new server, in a checkout of it:
 

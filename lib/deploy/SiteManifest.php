@@ -149,6 +149,8 @@ class SiteManifest
             if (!is_array($values)) throw new Exception("manifest seed 'config': section => array(key => value)");
             foreach ($values as $key => $value) {
                 if (!is_scalar($value)) throw new Exception("manifest seed config '$section.$key': a single value");
+                //a password of a service (uncr_otp_pass) is set in the admin, not kept in the site's repository
+                if (SiteManifest::IsSecret(strtoupper((string)$key))) throw new Exception("manifest seed config '$section.$key' is a secret - set it in the admin");
             }
         }
     }

@@ -205,6 +205,7 @@ test("manifest seed: the format is checked - pages, menu, categories, config", f
     assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("pages" => array(array("title" => "A", "file" => "../x.html"))))), "next to the manifest");
     assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("menu" => array(array("title" => "A"))))), "a title and a link");
     assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("config" => array("seo" => array("x" => array()))))), "a single value");
+    assertThrows(fn() => SiteManifest::FromArray($base + array("seed" => array("config" => array("store_config" => array("uncr_otp_pass" => "x"))))), "is a secret");
     assertSame(array(array("Книги", array()), array("Романи", array("Книги")), array("Поезия", array("Книги")), array("Подаръци", array())),
         SiteManifest::CategoryList(array("Книги" => array("Романи", "Поезия"), "Подаръци")));
 });
@@ -328,5 +329,40 @@ test("manifest: --install a site from a checkout of its repository - only what t
     }
     finally {
         $pdo->exec("DROP TABLE IF EXISTS `$tag`");
+    }
+});
+
+test("manifest: --validate checks a manifest without building - routes, seed files, menu links; shows what it describes", function () {
+    $base = sys_get_temp_dir() . "/spark-manifest-validate-" . getmypid() . "-" . bin2hex(random_bytes(4));
+    register_shutdown_function(fn() => exec("rm -rf " . escapeshellarg($base)));
+    mkdir("$base/seed", 0755, true);
+    file_put_contents("$base/seed/about.html", "<p>About</p>");
+    $tool = PHP_BINARY . " " . escapeshellarg(dirname(__DIR__, 2) . "/tools/deploy.php");
+    $run = function (array $data) use ($tool, $base) : array {
+        file_put_contents("$base/m.php", "<?php\nreturn " . var_export($data, true) . ";\n");
+        exec("$tool --validate --manifest=" . escapeshellarg("$base/m.php") . " 2>&1", $output, $code);
+        return array($code, implode("\n", $output));
+    };
+    $good = array("version" => 1, "face" => "core", "title" => "Brief Site", "locale" => "en-us", "routes" => array("pages", "news"),
+                  "seed" => array("pages" => array(array("title" => "About", "file" => "seed/about.html")),
+                                  "menu" => array(array("title" => "Home", "link" => "/"), array("title" => "About", "link" => "page:About"))));
+    [$code, $output] = $run($good);
+    assertSame(0, $code, $output);
+    foreach (array("valid", "title:     Brief Site", "routes:    pages, news", "page 'About' - seed/about.html", "menu 'About' -> page:About") as $text) {
+        assertTrue(str_contains($output, $text), "'$text' in\n$output");
+    }
+    assertTrue(!file_exists("$base/site"), "nothing built");
+
+    $wrong = array(
+        "a route that is no module" => array(array("routes" => array("blog")), "manifest route 'blog'"),
+        "a missing seed file" => array(array("seed" => array("pages" => array(array("title" => "About", "file" => "seed/none.html")))), "not found next to the manifest"),
+        "a link to no seed page" => array(array("seed" => array("pages" => $good["seed"]["pages"], "menu" => array(array("title" => "X", "link" => "page:Contacts")))), "no such page in the seed"),
+        "a link that is no address" => array(array("seed" => array("pages" => $good["seed"]["pages"], "menu" => array(array("title" => "X", "link" => "contacts")))), "seed menu link 'contacts'"),
+        "a store manifest" => array(array("face" => "store"), "sparkstore/tools/deploy.php builds it"),
+    );
+    foreach ($wrong as $what => [$change, $message]) {
+        [$code, $output] = $run(array_replace($good, $change));
+        assertSame(1, $code, $what);
+        assertTrue(str_contains($output, $message), "$what: '$message' in\n$output");
     }
 });

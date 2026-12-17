@@ -66,6 +66,8 @@ class SiteDeployment
     public bool $seed = false;
     //install: a site from a checkout of its repository (its config/manifest.php)
     public bool $install = false;
+    //validate: a manifest checked and shown, nothing built (a manifest written from a site brief - docs/site-brief.md)
+    public bool $validate = false;
     //a new site from this manifest file
     public string $manifestFile = "";
     protected ?SiteManifest $manifest = null;
@@ -105,6 +107,8 @@ class SiteDeployment
             . "  php $tool --install --folder=<checkout> [--db=<name>:<password>] [--admin=<email>:<password>] ...\n"
             . "      a site from a checkout of its repository (" . SiteManifest::FILE . "): only what the repository does not\n"
             . "      hold - the missing files, the paths of this server, the links, the tables, the administrator, the seed\n"
+            . "  php $tool --validate --manifest=<file>\n"
+            . "      a manifest checked and shown - what a new site from it would be; nothing is built (docs/site-brief.md)\n"
             . "  php $tool --seed --folder=<site root>\n"
             . "      the content of the manifest's seed (pages, menu, categories, config) - what is there already stays\n"
             . "  php $tool --check --folder=<site root>\n"
@@ -127,6 +131,13 @@ class SiteDeployment
             $value = $m[2] ?? null;
             $this->argument($name, $value);
         }
+        if ($this->validate) {
+            if ($this->manifestFile === "") throw new Exception("--validate needs --manifest=<file>");
+            if ($this->update || $this->adopt || $this->check || $this->seed || $this->install || $this->folder !== "") throw new Exception("--validate: only --manifest");
+            $this->manifest = SiteManifest::Load($this->manifestFile);
+            $this->title = $this->manifest->title;
+            return;
+        }
         if ($this->folder === "") throw new Exception("--folder is required");
         if ((int)$this->update + (int)$this->adopt + (int)$this->check + (int)$this->seed + (int)$this->install > 1) throw new Exception("one of --update, --adopt, --check, --seed, --install");
         if ($this->install && count($this->described) > 0) throw new Exception("--" . implode(", --", $this->described) . ": in the checkout's " . SiteManifest::FILE . ", not on the command line");
@@ -145,7 +156,7 @@ class SiteDeployment
      */
     protected function creating() : bool
     {
-        return !$this->update && !$this->adopt && !$this->check && !$this->seed && !$this->install;
+        return !$this->update && !$this->adopt && !$this->check && !$this->seed && !$this->install && !$this->validate;
     }
 
     /**
@@ -194,6 +205,7 @@ class SiteDeployment
             case "seed": $this->seed = true; break;
             case "install": $this->install = true; break;
             case "manifest": $this->manifestFile = (string)$value; break;
+            case "validate": $this->validate = true; break;
             default: throw new Exception("Unknown argument: --$name");
         }
     }
@@ -205,6 +217,7 @@ class SiteDeployment
     public function run() : bool
     {
         try {
+            if ($this->validate) return $this->validateManifest();
             if ($this->adopt) return $this->adoptSite();
             if ($this->check) return $this->checkSite();
             if ($this->seed) return $this->seedSite();
@@ -613,6 +626,107 @@ class SiteDeployment
         $unknown = $manifest->unknownSettings();
         if (count($unknown) > 0) throw new Exception("unknown settings in the manifest: " . implode(", ", $unknown));
         if ($manifest->face === "core" && count($manifest->features) > 0) throw new Exception("features: the store face (config/include.php)");
+    }
+
+    /**
+     * --validate: the manifest as a new site would take it - its face, settings, features, routes, the seed files and
+     * the links of the seed menu - and what it describes. Nothing is built, no database is needed.
+     * @throws Exception
+     */
+    protected function validateManifest() : bool
+    {
+        $manifest = $this->manifest;
+        $this->checkManifest($manifest, true);
+
+        //the routes: modules of the layers
+        $modules = $this->routeModules();
+        foreach ($manifest->routes as $route) {
+            if (!in_array($route, $modules, true)) throw new Exception("manifest route '$route': a module - " . implode(", ", $modules));
+        }
+        //the seed files next to the manifest
+        $base = dirname((string)realpath($this->manifestFile));
+        foreach ($this->seedFiles($manifest) as $file) {
+            SiteManifest::CheckSeedFile($file);
+            if (!is_file("$base/$file")) throw new Exception("seed file '$file' not found next to the manifest");
+        }
+        //the links of the menu: a page or a category of the seed, an address
+        $check = function (array $items) use (&$check, $manifest) : void {
+            foreach ($items as $item) {
+                $this->checkSeedLink((string)$item["link"], $manifest);
+                $check($item["items"] ?? array());
+            }
+        };
+        $check($manifest->seed["menu"] ?? array());
+
+        $list = fn(array $values) : string => (count($values) > 0) ? implode(", ", $values) : "-";
+        $this->say("The manifest $this->manifestFile - valid");
+        $this->say("  face:      $manifest->face (" . $this->layer() . "/tools/deploy.php)");
+        $this->say("  title:     $manifest->title");
+        $this->say("  host:      " . (($manifest->host !== "") ? $manifest->host : "-"));
+        $this->say("  locale:    $manifest->locale (language " . $manifest->language() . ")");
+        $this->say("  features:  " . $list($manifest->features));
+        $this->say("  catalog:   " . (count($manifest->catalog["disabled"] ?? array()) > 0 ? "without " . $list($manifest->catalog["disabled"]) : "all the parts"));
+        $this->say("  routes:    " . $list($manifest->routes));
+        $this->say("  settings:  " . $list(array_map(fn($name, $value) => "$name = " . var_export($value, true), array_keys($manifest->settings), $manifest->settings)));
+        $seed = $manifest->seed;
+        $this->say("  seed:");
+        foreach ($seed["pages"] ?? array() as $page) {
+            $roles = (array)($page["roles"] ?? array());
+            $this->say("    page '" . $page["title"] . "'" . (count($roles) > 0 ? " (" . implode(", ", $roles) . ")" : "") . (isset($page["file"]) ? " - " . $page["file"] : ""));
+        }
+        $menu = function (array $items, int $level) use (&$menu) : void {
+            foreach ($items as $item) {
+                $this->say(str_repeat("  ", $level + 2) . "menu '" . $item["title"] . "' -> " . $item["link"]);
+                $menu($item["items"] ?? array(), $level + 1);
+            }
+        };
+        $menu($seed["menu"] ?? array(), 0);
+        $this->sayLayerSeed($manifest);
+        foreach ($seed["config"] ?? array() as $section => $values) {
+            $this->say("    config $section: " . implode(", ", array_keys($values)));
+        }
+        $this->say("\nBuild it: php " . $this->layer() . "/tools/deploy.php --manifest=$this->manifestFile --folder=<empty folder> --db=<name>:<password> --admin=<email>:<password>");
+        return true;
+    }
+
+    /**
+     * The modules a manifest can route (the folders of templates/modules of the layers)
+     * @return string[]
+     */
+    protected function routeModules() : array
+    {
+        $modules = array();
+        foreach (glob($this->sparkboxPath . "/lib/templates/modules/*", GLOB_ONLYDIR) as $folder) $modules[] = basename($folder);
+        return $modules;
+    }
+
+    /**
+     * A link of the seed menu: page:<a seed page title>, an address (/, /contacts, https://...)
+     * @throws Exception
+     */
+    protected function checkSeedLink(string $link, SiteManifest $manifest) : void
+    {
+        if (str_starts_with($link, "page:")) {
+            $titles = array_map(fn($page) => trim((string)$page["title"]), $manifest->seed["pages"] ?? array());
+            if (!in_array(trim(substr($link, 5)), $titles, true)) throw new Exception("seed menu link '$link': no such page in the seed");
+            return;
+        }
+        if (!preg_match("#^(/|https?://|mailto:|tel:)#", $link)) throw new Exception("seed menu link '$link': " . $this->linkKinds());
+    }
+
+    /**
+     * The kinds of seed menu links (the message of a wrong one)
+     */
+    protected function linkKinds() : string
+    {
+        return "page:<title>, /<path>, https://...";
+    }
+
+    /**
+     * The seed of the layer in the --validate summary (the store: the categories)
+     */
+    protected function sayLayerSeed(SiteManifest $manifest) : void
+    {
     }
 
     /**
