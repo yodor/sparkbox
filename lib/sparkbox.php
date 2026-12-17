@@ -75,8 +75,14 @@ ini_set("date.timezone", Spark::Get(Config::TIMEZONE));
 Spark::Set(Config::CACHE_PATH, Spark::CachePath(), true);
 
 if (Spark::GetBoolean(Config::PHPMAILER_ENABLED)) {
-    //fetch local config
-    require_once(APP_PATH."/config/mailer.php");
+    //the SMTP login (deploy.php writes it) - without it the mails go with PHP mail(), logged; the pages keep working
+    if (is_file(APP_PATH."/config/mailer.php")) {
+        require_once(APP_PATH."/config/mailer.php");
+    }
+    else {
+        Debug::ErrorLog("PHPMAILER_ENABLED without config/mailer.php - the mails go with PHP mail() (dist/mailer.php.dist)");
+        Spark::Set(Config::PHPMAILER_ENABLED, false);
+    }
 }
 
 //creating a default connection to DB

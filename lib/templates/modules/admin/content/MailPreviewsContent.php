@@ -103,7 +103,8 @@ class MailPreviewsContent extends TemplateContent
      */
     protected function mailURL(string $name) : URL
     {
-        $url = URL::Current();
+        //the public address of the page (URL::Current() is the script: index.php?path=...)
+        $url = (SparkPage::Instance()?->currentURL() ?? URL::Current());
         $url->remove(MailPreviewsContent::KEY_MAIL);
         $url->add(new URLParameter(MailPreviewsContent::KEY_MAIL, $name));
         return $url;

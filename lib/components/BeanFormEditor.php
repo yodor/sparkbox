@@ -234,7 +234,7 @@ class BeanFormEditor extends FormRenderer implements IBeanEditor, IRequestProces
             if ($url instanceof URL) {
             }
             else {
-                $url = URL::Current();
+                $url = (SparkPage::Instance()?->currentURL() ?? URL::Current());
             }
 
             //add function - redirect to edit function

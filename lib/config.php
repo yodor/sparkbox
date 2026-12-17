@@ -293,8 +293,8 @@ enum Config
     /**
      * Send mail with PHPMailer over authenticated SMTP (Hostinger) instead of PHP mail().
      * Requires APP_PATH/config/mailer.php (from dist/mailer.php.dist: host, port, the sender mailbox password) -
-     * a missing file stops every page. SMTP login = DEFAULT_SERVICE_EMAIL.
-     * Default(bool): FALSE
+     * without it (logged) the mails go with PHP mail(). SMTP login = DEFAULT_SERVICE_EMAIL.
+     * Default(bool): FALSE - deploy.php turns it on for a new site and writes config/mailer.php (Hostinger's SMTP)
      */
     const string PHPMAILER_ENABLED = "PHPMAILER_ENABLED";
     const string PHPMAILER_SMTP_HOST = "PHPMAILER_SMTP_HOST";

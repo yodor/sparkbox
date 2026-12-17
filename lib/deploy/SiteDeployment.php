@@ -44,6 +44,10 @@ class SiteDeployment
     public string $dbUser = "";
     public string $dbHost = "localhost";
     public string $dbPort = "3306";
+    //the SMTP server of config/mailer.php (--smtp=<host>[:<port>]) and the password of the sender mailbox
+    public string $smtpHost = "smtp.hostinger.com";
+    public int $smtpPort = 465;
+    public string $smtpPassword = "";
     public string $adminEmail = "";
     public string $adminPass = "";
     public string $theme = "light";
@@ -101,7 +105,7 @@ class SiteDeployment
         $tool = $this->layer() . "/tools/deploy.php";
         return "Usage:\n"
             . "  php $tool --title=\"Site Title\" --folder=<empty folder> [--db=<name>:<password>] [--dbuser=<user>]\n"
-            . "        [--dbhost=<host>[:<port>]] [--admin=<email>:<password>] [--theme=light] [--language=en] [--locale=en-us]\n"
+            . "        [--dbhost=<host>[:<port>]] [--smtp=<host>[:<port>]] [--smtp-password=<password>] [--admin=<email>:<password>] [--theme=light] [--language=en] [--locale=en-us]\n"
             . "        [--timezone=Europe/Sofia] [--sparkbox=<path>] [--app=<path>]\n"
             . "      a new site in an empty (or new) folder - the database name is also its user unless --dbuser;\n"
             . "      the host 'localhost' that refuses is tried as 127.0.0.1 (the server sees a socket and TCP as two hosts)\n"
@@ -182,6 +186,12 @@ class SiteDeployment
             case "folder": $this->folder = rtrim((string)$value, "/"); break;
             case "db": [$this->dbName, $this->dbPass] = $pair($value, "db"); break;
             case "dbuser": $this->dbUser = trim((string)$value); break;
+            case "smtp":
+                $parts = explode(":", (string)$value, 2);
+                if (trim($parts[0]) !== "") $this->smtpHost = trim($parts[0]);
+                if (isset($parts[1])) $this->smtpPort = (int)$parts[1];
+                break;
+            case "smtp-password": $this->smtpPassword = (string)$value; break;
             case "dbhost":
                 $parts = explode(":", (string)$value, 2);
                 $this->dbHost = $parts[0];
@@ -323,6 +333,8 @@ class SiteDeployment
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
         $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
         $this->say("  - " . $this->cacheNote());
+        $mail = $this->mailNote($manifest);
+        if ($mail !== "") $this->say("  - " . $mail);
         $this->say("  - git init in the folder (.gitignore keeps config/dbconfig.php and the links out)");
         if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
         return true;
@@ -392,9 +404,25 @@ class SiteDeployment
         $this->say("\nDone" . (($this->warnings > 0) ? " - $this->warnings warning(s) above" : "") . ". Next:");
         $this->say("  - the web root of the domain to this folder (public_html as a link: ln -s $this->folder <public_html>)");
         $this->say("  - " . $this->cacheNote());
+        $mail = $this->mailNote($manifest);
+        if ($mail !== "") $this->say("  - " . $mail);
         $this->say("  - the content: the seed of the manifest is in; the rest from the admin or a dump of the live database");
         if ($this->adminEmail !== "") $this->say("  - the admin: /admin/ with $this->adminEmail");
         return true;
+    }
+
+    /**
+     * The mail of the site: over SMTP (PHPMAILER_ENABLED) the sender mailbox and its password in config/mailer.php
+     */
+    protected function mailNote(SiteManifest $manifest) : string
+    {
+        if (!($manifest->settings["PHPMAILER_ENABLED"] ?? false)) return "";
+        $file = $this->folder . "/config/mailer.php";
+        $content = is_file($file) ? (string)file_get_contents($file) : "";
+        if (!preg_match('/PHPMAILER_SMTP_PASSWORD,\s*([\'"])\1\s*\)/', $content)) return "";
+        $sender = (string)($manifest->settings["DEFAULT_SERVICE_EMAIL"] ?? "DEFAULT_SERVICE_EMAIL");
+        return "the mails go over SMTP: the mailbox $sender in the hosting panel, its password in config/mailer.php"
+            . " (--smtp-password=, or edit the file)";
     }
 
     /**
@@ -441,9 +469,13 @@ class SiteDeployment
         $files["config/boot.php"] = (string)file_get_contents($this->sparkboxPath . "/dist/boot.php.dist");
         $files["config/settings.php"] = $this->settingsFile();
         if ($this->dbName !== "") $files["config/dbconfig.php"] = $this->dbconfigFile();
+        $files["config/mailer.php"] = $this->mailerFile();
         $files["config/routes.php"] = $this->routesFile();
         foreach ($this->frameFiles() as $file => $content) $files[$file] = $content;
         $files["css/site.css"] = $this->siteCss();
+        //the logo of the mails (MailView::LOGO_FILES) - the SparkBox logo until the site has its own (or uploads one
+        //in the admin: the store's Content > Logo)
+        $files["images/logo_mail.png"] = (string)file_get_contents($this->sparkboxPath . "/sparkfront/images/sparkbox/sparkbox-logo-mail.png");
         return $files;
     }
 
@@ -528,6 +560,22 @@ class SiteDeployment
         )) . "\n";
     }
 
+    /**
+     * config/mailer.php - the SMTP server (Hostinger's by default) and the password of the sender mailbox
+     * (--smtp-password, else empty: set it in the file); never in git
+     */
+    protected function mailerFile() : string
+    {
+        return implode("\n", array(
+            "<?php",
+            "//the SMTP login of the site's mails (PHPMAILER_ENABLED) - keep this file out of git",
+            "//the user is DEFAULT_SERVICE_EMAIL (config/settings.php) - the mailbox made in the hosting panel; its password here",
+            "Spark::Set(Config::PHPMAILER_SMTP_HOST, " . var_export($this->smtpHost, true) . ");",
+            "Spark::Set(Config::PHPMAILER_SMTP_PORT, " . (int)$this->smtpPort . ");",
+            "Spark::Set(Config::PHPMAILER_SMTP_PASSWORD, " . var_export($this->smtpPassword, true) . ");",
+        )) . "\n";
+    }
+
     protected function routesFile() : string
     {
         return "<?php\n//the modules of the site by their address folder - the root index.php (Module::Route)\n";
@@ -597,7 +645,9 @@ class SiteDeployment
             "DB_ENABLED" => ($this->dbName !== ""),
             "TRANSLATOR_ENABLED" => false,
             "TIMEZONE" => $this->timezone,
-            "PHPMAILER_ENABLED" => false,
+            //authenticated SMTP: mail() from shared hosting lands in spam - config/mailer.php holds the server and the
+            //password of the DEFAULT_SERVICE_EMAIL mailbox
+            "PHPMAILER_ENABLED" => true,
         );
     }
 

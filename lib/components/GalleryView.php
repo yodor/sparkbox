@@ -1,4 +1,5 @@
 <?php
+include_once("pages/SparkPage.php");
 include_once("utils/ImageSizes.php");
 include_once("beans/DBTableBean.php");
 include_once("components/ItemView.php");
@@ -93,7 +94,7 @@ class GalleryView extends Container
     {
 
         //the editor of the row: the same page (module path) with editID
-        $url = URL::Current();
+        $url = (SparkPage::Instance()?->currentURL() ?? URL::Current());
         $url->add(new DataParameter("editID", $this->bean->key()));
         $action_edit = new Action("Edit");
         $action_edit->setContents(tr("Edit"));
@@ -103,7 +104,7 @@ class GalleryView extends Container
 
         $this->actions->append(Action::PipeSeparator());
 
-        $url = URL::Current();
+        $url = (SparkPage::Instance()?->currentURL() ?? URL::Current());
         $url->add(new URLParameter(RequestResponder::KEY_COMMAND, DeleteItemResponder::class));
         $url->add(new DataParameter("item_id", $this->bean->key()));
         $delete_action = new Action("Delete");
@@ -117,7 +118,7 @@ class GalleryView extends Container
             ChangePositionResponder::AppendActions($this->actions, $this->bean->key(), function (string $name, string $label) : Action {
                 $action = new Action($name);
                 $action->setContents($label);
-                $action->setURL(URL::Current());
+                $action->setURL((SparkPage::Instance()?->currentURL() ?? URL::Current()));
                 return $action;
             });
         }

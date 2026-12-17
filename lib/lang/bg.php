@@ -223,6 +223,7 @@ return array(
     'Sincerely' => 'Поздрави',
     'Size' => 'Размер',
     'SMTP (PHPMailer)' => 'SMTP (PHPMailer)',
+    'the password is not set in config/mailer.php' => 'паролата не е зададена в config/mailer.php',
     'Sort By' => 'Сортиране',
     'Sort direction' => 'Посока на сортиране',
     'Subject' => 'Тема',
