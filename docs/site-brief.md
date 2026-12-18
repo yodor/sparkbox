@@ -97,6 +97,11 @@ The items in order, each with where it goes - a page of the brief (`page:About u
 `category:Books/Novels`), an address of the site (`/`, `/contacts`, `/news`) or of another one (`https://...`).
 Sub items under an item. At most 50 characters a title.
 
+A store's item can also be drawn from the catalog, so the menu follows it (Content > Menu, the Type of an item):
+`{categories}` - the item becomes the top categories (`{categories::sub}` - each with its sub categories as a sub menu),
+`{category:Books:sub}` - the item opens Books, its sub categories under it, `{sections}` / `{brands}` - the item with
+the sections / brands under it.
+
 The home item can carry the title and the description of the home page for the search engines (`seo_title`,
 `seo_description`).
 

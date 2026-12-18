@@ -1,6 +1,7 @@
 <?php
 include_once("utils/menu/MenuItem.php");
 include_once("utils/menu/MenuItemList.php");
+include_once("utils/menu/MenuServiceLinks.php");
 
 class BeanMenuFactory
 {
@@ -81,6 +82,8 @@ class BeanMenuFactory
     {
         $menu = new MenuItemList();
         $this->fill($menu);
+        //the items drawn from the content of the site ('{categories}' ... - MenuServiceLinks, a layer's kinds)
+        MenuServiceLinks::Expand($menu);
         $menu->setName(get_class($this->bean));
 
 

@@ -4,6 +4,8 @@ include_once("forms/SEOInputGroup.php");
 include_once("beans/MenuItemsBean.php");
 include_once("beans/DynamicPagesBean.php");
 include_once("utils/url/DynamicPageURL.php");
+include_once("utils/menu/MenuServiceLinks.php");
+include_once("iterators/ArrayDataIterator.php");
 
 class MenuItemForm extends InputForm
 {
@@ -16,6 +18,40 @@ class MenuItemForm extends InputForm
         $field = DataInputFactory::Create(InputType::TEXT, "menu_title", "Menu Title", 1);
         $field->enableTranslator(true);
         $this->addInput($field);
+
+        //the Type: a link, or an item drawn from the content of the site (the kinds a layer registered -
+        //MenuServiceLinks: one category, all the top categories, sections, brands) - kept in the link ('{kind...}')
+        $kinds = MenuServiceLinks::Kinds();
+        if (count($kinds) > 0) {
+            $field = DataInputFactory::Create(InputType::SELECT, "menu_type", "Type", 0);
+            $field->getProcessor()->skip_transaction = true;
+            $rend = $field->getRenderer();
+            $rend->setDefaultOption(tr("Link"), "");
+            $rend->setIterator(new ArrayDataIterator(array_map(fn(string $label) => tr($label), $kinds)));
+            $rend->getItemRenderer()->setValueKey(ArrayDataIterator::KEY_ID);
+            $rend->getItemRenderer()->setLabelKey(ArrayDataIterator::KEY_VALUE);
+            $this->addInput($field);
+
+            //the target of the kinds that have one (the category): 'kind:id'
+            $targets = array();
+            foreach (array_keys($kinds) as $kind) {
+                foreach (MenuServiceLinks::Targets($kind) ?? array() as $id => $title) $targets[$kind . ":" . $id] = $title;
+            }
+            if (count($targets) > 0) {
+                $field = DataInputFactory::Create(InputType::SELECT, "menu_target", "Shows", 0);
+                $field->getProcessor()->skip_transaction = true;
+                $rend = $field->getRenderer();
+                $rend->setIterator(new ArrayDataIterator($targets));
+                $rend->getItemRenderer()->setValueKey(ArrayDataIterator::KEY_ID);
+                $rend->getItemRenderer()->setLabelKey(ArrayDataIterator::KEY_VALUE);
+                $this->addInput($field);
+            }
+
+            $field = DataInputFactory::Create(InputType::CHECKBOX, "menu_sub", "With the sub items (the sub categories)", 0);
+            $field->getProcessor()->skip_transaction = true;
+            $field->setValue(0);
+            $this->addInput($field);
+        }
 
         $field = DataInputFactory::Create(InputType::TEXT, "link", "Link", 1);
 
@@ -49,6 +85,16 @@ class MenuItemForm extends InputForm
     public function loadBeanData($editID, DBTableBean $bean): array
     {
         $result = parent::loadBeanData($editID, $bean);
+        //a drawn item: its Type, target and 'sub' from the link
+        if ($this->haveInput("menu_type")) {
+            $parsed = MenuServiceLinks::Parse((string)$this->getInput("link")->getValue());
+            if (is_array($parsed)) {
+                [$kind, $target, $sub] = $parsed;
+                $this->getInput("menu_type")->setValue($kind);
+                if ($target !== "" && $this->haveInput("menu_target")) $this->getInput("menu_target")->setValue($kind . ":" . $target);
+                $this->getInput("menu_sub")->setValue($sub ? 1 : 0);
+            }
+        }
         $this->load();
         return $result;
     }
@@ -56,6 +102,19 @@ class MenuItemForm extends InputForm
     public function loadPostData(array $data) : void
     {
         parent::loadPostData($data);
+        //a drawn item: its link from the Type, the target and 'sub'
+        if ($this->haveInput("menu_type")) {
+            $kind = (string)$this->getInput("menu_type")->getValue();
+            if ($kind !== "" && MenuServiceLinks::Have($kind)) {
+                $target = "";
+                if ($this->haveInput("menu_target")) {
+                    $chosen = (string)$this->getInput("menu_target")->getValue();
+                    if (str_starts_with($chosen, $kind . ":")) $target = substr($chosen, strlen($kind) + 1);
+                }
+                $sub = MenuServiceLinks::OffersSub($kind) && (int)$this->getInput("menu_sub")->getValue() > 0;
+                $this->getInput("link")->setValue(MenuServiceLinks::Link($kind, $target, $sub));
+            }
+        }
         $this->load();
 
     }
@@ -84,6 +143,14 @@ class MenuItemForm extends InputForm
     public function validate(): void
     {
         parent::validate();
+        //a kind with a target (one category) needs it
+        if ($this->haveInput("menu_type")) {
+            $kind = (string)$this->getInput("menu_type")->getValue();
+            if ($kind !== "" && is_array(MenuServiceLinks::Targets($kind)) && $this->haveInput("menu_target")
+                && !str_starts_with((string)$this->getInput("menu_target")->getValue(), $kind . ":")) {
+                $this->getInput("menu_target")->setError(tr("Choose what the item shows"));
+            }
+        }
         $editID = $this->getEditID();
         if ($editID > 0) {
             $parentID = $this->getInput("parentID")->getValue();

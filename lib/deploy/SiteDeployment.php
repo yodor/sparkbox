@@ -1042,6 +1042,7 @@ class SiteDeployment
         $this->say("  connected");
 
         $this->createTables();
+        $this->databaseDefaults();
 
         if ($this->adminEmail === "") return true;
 
@@ -1063,6 +1064,14 @@ class SiteDeployment
         ));
         $this->say("  the root administrator $this->adminEmail (userID 1 - can not be deleted, suspended or limited)");
         return true;
+    }
+
+    /**
+     * The settings a new site starts with that differ from those an existing site has without them (a layer's): set
+     * only when not set - the database of a new site or of an install. Nothing in the core
+     */
+    protected function databaseDefaults() : void
+    {
     }
 
     /**
