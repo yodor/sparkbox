@@ -1,5 +1,9 @@
 @layer core {
 
+/* the admin menu (SparkAdminPage, the side pane): a list of sections, the sub items of the active one shown; a
+   handle (AdminPage.js) opens or closes the sub items of any section without leaving the page - also on phones.
+   The pane is as wide as its longest item (AdminSidePane.css), words wrap between them, never inside. */
+
 /* the menu bar component's own hover color - the admin item color of this file ('.MenuBar > .ItemList > .Item')
    would override it */
 .MenuBar .ItemList .Item.Hover { color: white; }
@@ -7,7 +11,6 @@
 .MenuBar {
     flex-flow: column wrap;
     align-items: normal;
-
 }
 
 .MenuBar .toggle {
@@ -15,30 +18,83 @@
 }
 
 .MenuBar .ItemList {
-
     flex-direction: column;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
 }
 
 /*all items*/
 
 .MenuBar .ItemList .Item {
-    border-top: 1px solid  var(--theme-accent);
+    border-top: 1px solid var(--theme-accent);
     flex-direction: column;
-    padding:0;
+    padding: 0;
 
-    white-space: break-spaces;
-    word-break: break-all;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    line-height: 1.3;
 }
 
 .MenuBar .ItemList .Item .Link {
-    padding:0.5em;
+    padding: 0.55em 0.6em;
+}
+
+/* an item with sub items: the link, then its handle on the same row, the sub items under both */
+.MenuBar .ItemList .Item[have_submenu] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: stretch;
+}
+
+.MenuBar .ItemList .Item[have_submenu] > .Submenu {
+    grid-column: 1 / -1;
+}
+
+.MenuBar .Item > .handle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.4em;
+    padding: 0;
+    border: none;
+    border-left: 1px solid transparent;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+}
+
+.MenuBar .Item > .handle::before {
+    content: "";
+    width: 0.45em;
+    height: 0.45em;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform 0.15s;
+}
+
+.MenuBar .Item > .handle[aria-expanded="true"]::before {
+    transform: rotate(45deg);
+}
+
+@media (hover: hover) {
+    .MenuBar .Item > .handle:hover {
+        background-color: rgba(0, 0, 0, 0.08);
+    }
+}
+
+.MenuBar .Item > .handle:focus-visible,
+.MenuBar .Item > .Link:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
 }
 
 /*top level items only*/
 
 .MenuBar > .ItemList > .Item {
-    color:#517688;
+    color: #517688;
 }
 
 /*top level selected item only*/
@@ -48,41 +104,47 @@
     color: white;
 }
 
-/*only active items' submenu is visible*/
+/* the sub items: of the active item (unless its handle closed them), of an item its handle opened */
+.MenuBar .Item[active="1"]:not([closed]) > .Submenu,
+.MenuBar .Item[open] > .Submenu {
+    display: flex;
+    position: relative;
+    border: none;
+    white-space: normal;
+}
 
-.MenuBar .Item[active="1"] > .Submenu {
-    display:flex;
-    position:relative;
-    border:none;
+.MenuBar .Item[active="1"][closed] > .Submenu {
+    display: none;
+}
 
+/* an opened section that is not the active one */
+.MenuBar > .ItemList > .Item[open]:not([active="1"]) {
+    background-color: rgba(255, 255, 255, 0.6);
+}
+
+.MenuBar > .ItemList > .Item[open]:not([active="1"]) > .Submenu {
+    background-color: white;
 }
 
 /*visible submenu items padded */
 
-.MenuBar .Item[active="1"] > .Submenu > .Item {
-
-    padding-left:0.5em;
-    padding-right:0.5em;
-
-    font-weight:normal;
-    text-decoration:none;
-
-
+.MenuBar .Item > .Submenu > .Item {
+    padding-left: 0.5em;
+    padding-right: 0;
+    font-weight: normal;
+    text-decoration: none;
 }
 
-.MenuBar .Item[active="1"] > .Submenu > .Item[active="1"] {
-    font-weight:bold;
-
-    border:0;
-    border-top:1px solid var(--theme-accent);
-
+.MenuBar .Item > .Submenu > .Item[active="1"] {
+    font-weight: bold;
+    border: 0;
+    border-top: 1px solid var(--theme-accent);
 }
 
 /*sub items of the active item*/
 
 .MenuBar .Item[active="1"] > .Submenu > .Item[active="1"] .Item {
-    border:0;
-    /*color:red;*/
+    border: 0;
 }
 
 }
