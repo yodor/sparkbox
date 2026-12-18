@@ -26,6 +26,7 @@ Running
 php tests/run.php              all core tests
 php tests/run.php storage      only files with 'storage' in the name
 php tests/run.php --dir=PATH   the *.test.php files of another folder (site tests)
+php tests/run.php --jobs=4     4 test files at a time (or SPARK_TEST_JOBS); files marked @serial run alone
 ```
 
 Every test file runs in its own PHP process. A test fails on a failed assertion, an exception, or any
@@ -73,3 +74,16 @@ php /path/to/sparkbox/tests/run.php --dir=tests
 Site tests should be read-only — they run against the local development database. They request
 pages through php-cgi with the site document root, so the site `.user.ini` provides `include_path` and
 `auto_prepend_file`. Where `.user.ini` is not read, set `SPARK_SITE_INCLUDE_PATH` and `SPARK_SITE_PREPEND`.
+
+The settings of the site tests come from the environment:
+
+| Variable | What |
+|---|---|
+| `SPARK_SITE_DSN`, `SPARK_SITE_DB_USER`, `SPARK_SITE_DB_PASSWORD` | the site's database, for the tests that read it (PDO DSN: `mysql:host=127.0.0.1;dbname=...`) |
+| `SPARK_ADMIN_EMAIL`, `SPARK_ADMIN_PASSWORD` | a local administrator, for the admin pages (a test is skipped without them) |
+| `SPARK_ADMIN_FOLDER` | the admin's address folder, `admin` by default |
+| `SPARK_CLIENT_EMAIL`, `SPARK_CLIENT_PASSWORD` | a test client of a shop (the account pages) |
+| `SPARK_SITE_INCLUDE_PATH`, `SPARK_SITE_PREPEND` | where `.user.ini` is not read |
+
+The logins go through `tests/harness/admin_login.php` / `client_login.php`, which run only under the test harness
+(`SPARK_TESTS=1`) - the password is still checked.

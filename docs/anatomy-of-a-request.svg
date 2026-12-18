@@ -18,10 +18,10 @@
 <text x="24" y="72" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:14px;font-weight:normal;fill:#52606d" text-anchor="start">One HTTP request, top to bottom. Every request is short-lived: DB connections, sessions and output buffers end with it.</text>
 <rect x="420" y="110" width="360" height="80" rx="8" fill="#ffffff" stroke="#3e4c59" stroke-width="1.6"/>
 <text x="432" y="132" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">Browser request</text>
-<text x="432" y="152" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a module folder (path=…) · /assets/ storage · JSON</text>
+<text x="432" y="152" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">a page /&lt;module&gt;/&lt;path&gt; · /assets/ storage · JSON</text>
 <rect x="880" y="110" width="310" height="80" rx="8" fill="#ffffff" stroke="#3e4c59" stroke-width="1.6"/>
 <text x="892" y="132" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">Apache / .htaccess</text>
-<text x="892" y="152" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">module .htaccess → index.php?path=/…</text>
+<text x="892" y="152" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">not a file → index.php (front controller)</text>
 <text x="892" y="169" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">/assets/ → storage request</text>
 <line x1="780" y1="150" x2="880" y2="150" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <line x1="600" y1="190" x2="600" y2="250" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
@@ -85,14 +85,15 @@
 <line x1="1350" y1="875" x2="1350" y2="930" stroke="#1e88e5" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#mb)"/>
 <line x1="600" y1="532" x2="600" y2="580" stroke="#3e4c59" stroke-width="2" marker-end="url(#ma)"/>
 <rect x="420" y="580" width="360" height="170" rx="8" fill="#ffffff" stroke="#3e4c59" stroke-width="1.6"/>
-<text x="432" y="602" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">Module::Run(name)</text>
-<text x="432" y="622" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">initialize(): site init, module init.php (each layer)</text>
-<text x="432" y="639" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Response(): redirects · authorize → login path</text>
-<text x="432" y="656" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  access check · early JSON responders</text>
-<text x="432" y="673" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  the script of the path → runs it, done</text>
-<text x="432" y="690" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  page = pageClass (the frame) → initialize()</text>
-<text x="432" y="707" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  path files → TemplateConfig → LoadContent():</text>
-<text x="432" y="724" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  setup → initialize → processInput → setContent()</text>
+<text x="432" y="602" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">Module::Route() → Run(name)</text>
+<text x="432" y="622" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">routes.php: the module of the address folder</text>
+<text x="432" y="639" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">initialize(): site init, module init.php (each layer)</text>
+<text x="432" y="656" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">Response(): redirects · authorize → login path</text>
+<text x="432" y="673" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  access check · early JSON responders</text>
+<text x="432" y="690" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  the script of the path → runs it, done</text>
+<text x="432" y="707" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  page = pageClass (the frame) → initialize()</text>
+<text x="432" y="724" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  path files → TemplateConfig → LoadContent():</text>
+<text x="432" y="741" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">  setup → initialize → processInput → setContent()</text>
 <rect x="60" y="580" width="310" height="170" rx="8" fill="#e0f2f1" stroke="#00796b" stroke-width="1.6"/>
 <text x="72" y="602" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:15px;font-weight:bold;fill:#1f2933" text-anchor="start">The layers (SparkLoader)</text>
 <text x="72" y="622" xml:space="preserve" style="font-family:'DejaVu Sans',Arial,sans-serif;font-size:12.5px;font-weight:normal;fill:#52606d" text-anchor="start">include(): core → store → site, every file</text>

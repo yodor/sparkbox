@@ -15,6 +15,13 @@ site (APP_PATH)      class/, config/, index.php (front controller), .htaccess
 Each layer is a separate checkout. A site points to SparkBox with `include_path`, sparkstore is added
 to the include path from the site configuration.
 
+Where to read next:
+- [docs/module-engine.md](docs/module-engine.md) - the engine: layers, modules, path files, contents, frames,
+  features, CSS layers;
+- [docs/site-recipe.md](docs/site-recipe.md) - how a site is built on it;
+- [docs/site-brief.md](docs/site-brief.md) - what a new site needs to be described;
+- the sparkstore README - the store layer.
+
 Developed using [Kate](https://kate-editor.org/) and [PHPStorm](https://www.jetbrains.com/?from=sparkbox).
 
 
@@ -51,7 +58,9 @@ layer), `robots.txt` (`dist/robots.txt.dist` - set the sitemap line to the addre
 it prints the command); it creates every table of the beans and the root administrator (userID 1 - it can not be
 deleted, suspended or limited). The database name is also its user (`--dbhost=` for another host). Options:
 `--theme=light`, `--language=en` (two-letter; the locale follows it), `--locale=en-us`, `--timezone=Europe/Sofia`; run it without arguments
-for the list.
+for the list. The mail goes through SMTP (PHPMailer) by default: `config/mailer.php` (not in git) gets the server
+from `--smtp=<host>[:<port>]` (Hostinger's by default) and the mailbox password from `--smtp-password=`. Without the
+file, mails go with `mail()` and are logged.
 
 **The manifest** - every site keeps its description in `config/manifest.php` (in its repo; no secrets, no code):
 its face (`core`, `store`), title, host (the sitemap line of `robots.txt`), locale, features, the catalog parts it
@@ -120,7 +129,10 @@ database is enabled). They are loaded in this order:
 | `routes.php` | the modules of the site by address folder: `Module::AddRoute("admin")` (`dist/routes.php.dist`) |
 | `settings.php` | `Spark::Set(Config::...)` values — site title, paths, caches, image scaler, mailer |
 | `dbconfig.php` | `DBManager::Add(DBConfig)` connections (`dist/dbconfig.php.dist`) — keep out of git |
-| `include.php` | extra include paths (e.g. sparkstore `lib`) |
+| `include.php` | extra include paths (e.g. sparkstore `lib`), the features of the site |
+| `store.php` | a store site: `StoreConfig` (the orders e-mail, the currency) |
+| `mailer.php` | the SMTP server and password of PHPMailer - keep out of git |
+| `manifest.php` | the description of the site (above), with `seed/` |
 | `app.php` | site initialisation after SparkBox is ready |
 
 Site classes go to `APP_PATH/class/`, which is added to the include path — site code includes them as
@@ -135,8 +147,9 @@ How a request works
 ![Anatomy of a request](docs/anatomy-of-a-request.svg)
 
 Every request is short lived: `sparkboot.php` → `sparkbox.php` bootstrap → configuration → either a
-**storage request** (images and files, answered from the storage cache and exits) or a **module**: the
-module folder's `index.php` runs `Module::Run()`, which authorizes, takes the path file of the requested
+**storage request** (images and files, answered from the storage cache and exits) or a **module**: the front
+controller (the site's `index.php`, `Module::Route()`) picks the module by the first folder of the address
+(`config/routes.php`; the rest is `main`) and `Module::Run()` authorizes, takes the path file of the requested
 path, creates its content in the frame (the page class of the module), processes the input and renders.
 The `<head>` is sent before the body is built.
 
@@ -210,8 +223,11 @@ Forms
 
 ![Anatomy of a form](docs/anatomy-of-a-form.svg)
 
-- `InputForm` holds `DataInput`s (created with `DataInputFactory`). Each `DataInput` has an
+- `InputForm` holds `DataInput`s (created with `DataInputFactory`), in `InputGroup`s. Each `DataInput` has an
   `InputProcessor` (load and transact the value), an `IInputValidator` and an `InputField` renderer.
+- `FormRenderer::setGroupTabs(true)` shows the groups as tabs (`FormTabsScript`): one Save sends them all. It opens
+  on the tab with an error, else the one of the address (`#group`), else the last one of the session. Without
+  scripts the groups stay one under another.
 - `BeanFormEditor` edits one row of a `DBTableBean`: GET loads the row and renders the form, POST
   loads, validates, transacts in one DB transaction (`BeanTransactor`) and redirects back in edit mode.
 - Values that live in other tables (photos, attributes) use a *transact bean* on the input processor.
@@ -263,16 +279,51 @@ Storage and caching
   widths at `--slider-photo-height` (a tape). The store's product gallery (`SellableImageGallery`) and home banners
   (`NavigationListItem`) are built on it.
 - The storage answers only the **enabled sizes** (`ImageSizes`): the core enables `ImageSize` Tiny 64,
-  Small 128, Thumbnail 256, the store `StoreImageSize` Item 275, Large 640. Any other size gets a 301 to the
+  Small 128, Thumbnail 256, Medium 512, the store `StoreImageSize` Item 275, Large 640, Zoom 1280. Any other size gets a 301 to the
   next larger enabled one (the largest above them all), so the cache holds only those sizes. A site adds or
   removes sizes in `config/settings.php` (`ImageSizes::Enable(680)`, `ImageSizes::Disable(ImageSize::Tiny)`;
   a disabled size stays disabled). Code asks by name: `setPhotoSize(ImageSize::Small)`,
   `setPhotoSize(0, StoreImageSize::Large)`. Uploads are fitted inside `IMAGE_UPLOAD_DEFAULT_WIDTH/HEIGHT`.
+- **srcset.** `Image` offers the same photo in the larger enabled sizes, up to twice the asked one
+  (`ImageSizes::Candidates`), and the browser takes what the screen needs. A 1x screen gets the asked size; a phone,
+  a Retina or a 4K screen gets the larger ones.
+  - A width or a square box: widths (`275w, 512w, 640w`) and `sizes` = the asked width in rem (`setSizes()` for a
+    box of another width).
+  - A height alone: densities (`1x, 2x`).
+  - `setSrcset(false)` turns it off.
+
+  A site writes photos through `Image`, not a hand-written `<img>`, so they get it.
 - Generated images and files are cached in `CACHE_PATH/<BeanClass>/<id>/` (`STORAGE_CACHE_ENABLED`);
   writes through the bean clear them after commit.
 - Rows with an `auth_context` column are authorized on every request and sent `private, no-cache`.
 - Stored objects use one format (`StorageObject::__serialize`, with `Serial`). The format before August 2024
   is refused with an error; `tools/storage_upgrade.php <site root> [--list] [--write]` converts a database.
+
+
+The admin
+---------
+
+The admin module (`SparkAdminPage`) is the same for every site. A layer, a feature or a site adds its menu items
+(`templates/modules/admin/menu.php`) and its pages (path files with `BeanList`, `BeanEditor`, `BeanGallery`,
+`ConfigEditor`).
+- **The menu.** The active section is open. A handle next to a section opens or closes its items without leaving the
+  page, on phones too (`AdminPage.js`). The pane is as wide as its longest item.
+- **Lists** (`BeanList`, `BeanTree`):
+  - the row actions as a menu (Edit, then '⋯': moves, the other actions, Delete last);
+  - sticky column titles and pager;
+  - the selection (`enableSelection()` → `BulkActionResponder` with `BulkAction`s: Delete, Show / Hide, downloads ...);
+  - drag and drop ordering of an `OrderedDataBean` list, a gallery or a tree (`ListOrder.js`,
+    `ChangePositionResponder`).
+- **Editors.** Ctrl+S / Cmd+S saves (`SubmitShortcutScript`). The back arrow returns to the page the editor was
+  opened from (`Navigation`, by path).
+- **Help and tooltips.** The ? of a page shows `templates/modules/<module>/help/<language>/<path>.html` (a path
+  without its own takes the one above it). Every icon action has a translated tooltip and `aria-label`.
+- **Content > Menus.** The menu items of the site. Besides links, an item can be drawn from the content
+  (`MenuServiceLinks`, the Type of an item): a layer registers kinds with `MenuServiceLinks::Register()` (the store: a
+  category with its sub categories, all the top categories, the sections, the brands). The link keeps the kind
+  (`{category:5:sub}`), and the items are drawn when the menu is built.
+- **Settings > Mails.** A preview and a test send of every mail (`<layer>/mails/previews.php`, `MailPreviews`). The
+  mails are templates in one frame (`MailView`: the logo, `MAIL_ACCENT_COLOR`).
 
 
 Modules
@@ -310,6 +361,17 @@ OPcache, about a third of it in the database).
   search engine slows its indexing.
 
 
+Shared code
+-----------
+
+`Spark::` is the one place for code blocks used in more than one class. Look there before writing a helper, and
+extend it rather than duplicate it:
+- `Spark::Hash()` (xxh3) for keys and versions, `CryptoHash()` for tokens, `RandomToken()`;
+- `ScriptValue()` for any PHP value written into page JavaScript (never a bare `json_encode`);
+- `AttributeValue()`, `PlainText()`, `MetaDescription()`;
+- `Base64URLEncode()` / `Decode()`, `DateFormat()` / `MonthName()` (the site language).
+
+
 Tools
 -----
 
@@ -320,6 +382,8 @@ Tools
 - `php tools/storage_upgrade.php <site root> [--list] [--write]` - stored photos / files of the old format.
 - `php tools/deploy.php` - a new site, or `--update` the SparkBox part of an existing one (see Setting up a site);
   sparkstore has its own for a store site.
+- `php tools/lang.php <code> [--store=<sparkstore lib>] [--site=<site root>] [--unused]` - the texts of the code
+  without a translation in the language packs.
 
 
 Tests

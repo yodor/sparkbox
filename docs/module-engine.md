@@ -446,8 +446,14 @@ not used to override.
 
 **Theme tokens** (`sparkfront/css/themes/<theme>.css` - `Config::THEME`, default `light` - loaded on every page) are the palette and the font:
 `--theme-font-family`, `--theme-text`, `--theme-background`, `--theme-accent`, `--theme-accent-light`,
-`--theme-accent-dark`, `--theme-link`, `--theme-surface`, `--theme-error`. The store and the site set them in
-their `:root`. **Component tokens** (`--spark-button-*`, `--spark-dialog-*`, `--spark-action-color`) belong to
+`--theme-accent-dark`, `--theme-link`, `--theme-surface`, `--theme-error` - and the text size, `--theme-font-size`
+(the `font-size` of `html`). The store and the site set them in their `:root`.
+
+**Sizes in rem.** `--theme-font-size` is the browser's size (16px, or what the visitor set) up to a 1920px window,
+then it grows to 125% at 3840px (`clamp(1rem, 0.2083vw + 0.75rem, 1.25rem)`); `100%` keeps it fixed. The sizes of
+the frames and components - width, height, font-size, grid columns - are in rem (px / 16), so a wide screen shows
+the same page larger and the layout stays. Borders, shadows and small offsets stay in px, and so do the media
+queries (they measure the window). **Component tokens** (`--spark-button-*`, `--spark-dialog-*`, `--spark-action-color`) belong to
 their component and default to the theme; a site sets one only where that component differs.
 
 There is no `@import`. Each part adds its own stylesheet: a component with `requiredStyle()`, a frame
@@ -521,8 +527,8 @@ of the feature are found like those of a layer.
 (`<feature>/forms`, `mailers`, `responders/json`, `components`) and included by their path
 (`include_once("store/features/shop/mailers/OrderStatusMailer.php")`); a JSON responder is found by name in an
 enabled feature like in a layer. Its texts are in its own pack (`<feature>/lang/<code>.php`), loaded while it is
-enabled - `tools/lang.php` checks each feature as a layer of its own. The beans stay in the layer (the deployment
-creates every table of the layer).
+enabled - `tools/lang.php` checks each feature as a layer of its own. The beans stay in the layer; the tables a
+feature owns (`beans:` in its `feature.php`) are created only when a site enables it.
 
 **Overrides.** A site file replaces a feature file the usual way. A feature adds files. It does not replace the
 files of another feature; it asks `Features::Enabled("<id>")` instead.

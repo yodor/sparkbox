@@ -43,8 +43,8 @@ t(24,72,"One HTTP request, top to bottom. Every request is short-lived: DB conne
 
 MX=420  # main column x
 # entry
-box(MX,110,360,80,"Browser request",["a module folder (path=…) · /assets/ storage · JSON"])
-box(MX+460,110,310,80,"Apache / .htaccess",["module .htaccess → index.php?path=/…","/assets/ → storage request"],fill="#ffffff")
+box(MX,110,360,80,"Browser request",["a page /<module>/<path> · /assets/ storage · JSON"])
+box(MX+460,110,310,80,"Apache / .htaccess",["not a file → index.php (front controller)","/assets/ → storage request"],fill="#ffffff")
 arrow(MX+360,150,MX+460,150)
 
 # bootstrap
@@ -74,7 +74,7 @@ arrow(SX+215,875,SX+215,930,C["caches"],dash=True)
 
 # page construction
 arrow(MX+180,532,MX+180,580)
-box(MX,580,360,170,"Module::Run(name)",["initialize(): site init, module init.php (each layer)","Response(): redirects · authorize → login path","  access check · early JSON responders","  the script of the path → runs it, done","  page = pageClass (the frame) → initialize()","  path files → TemplateConfig → LoadContent():","  setup → initialize → processInput → setContent()"])
+box(MX,580,360,170,"Module::Route() → Run(name)",["routes.php: the module of the address folder","initialize(): site init, module init.php (each layer)","Response(): redirects · authorize → login path","  access check · early JSON responders","  the script of the path → runs it, done","  page = pageClass (the frame) → initialize()","  path files → TemplateConfig → LoadContent():","  setup → initialize → processInput → setContent()"])
 box(60,580,310,170,"The layers (SparkLoader)",["include(): core → store → site, every file","  init.php · path files · menu.php","find(): site → store → core, the first file","  scripts · contents · pages · beans","frames: SparkPage · StorePage (StoreFrame)","  SparkAdminPage (side and main panes)","see docs/module-engine.md"],fill="#e0f2f1",stroke=C["adm"])
 arrow(370,665,MX,665,C["adm"],dash=True)
 
