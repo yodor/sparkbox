@@ -5,7 +5,7 @@
 @layer core {
 
 .frame {
-    max-width: 1124px;
+    max-width: 70.25rem;
     margin: 0 auto;
     min-height: 100vh;
     box-sizing: border-box;
@@ -28,7 +28,7 @@
 
 .site_header .logo {
     display: block;
-    max-height: 120px;
+    max-height: 7.5rem;
     width: auto;
 }
 
@@ -72,7 +72,7 @@
         padding: 16px;
     }
     .site_header .logo {
-        max-height: 72px;
+        max-height: 4.5rem;
     }
     .site_menu .MenuBar > .ItemList {
         flex-wrap: wrap;

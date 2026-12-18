@@ -159,8 +159,8 @@
 }
 
 .ImageSlider .dots .dot.image {
-    width: 64px;
-    height: 64px;
+    width: 4rem;
+    height: 4rem;
     border: 1px solid #cccccc;
     border-radius: 0;
     background: none;

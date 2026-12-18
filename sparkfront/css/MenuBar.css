@@ -97,14 +97,14 @@
 
     margin:5px;
 
-    max-height:24px;
-    max-width:24px;
+    max-height:1.5rem;
+    max-width:1.5rem;
 
-    min-height:24px;
-    min-width:24px;
+    min-height:1.5rem;
+    min-width:1.5rem;
 
-    height:24px;
-    width:24px;
+    height:1.5rem;
+    width:1.5rem;
 
     box-sizing: border-box;
 

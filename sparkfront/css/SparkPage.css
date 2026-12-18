@@ -6,6 +6,8 @@
 
 HTML {
     height: 100%;
+    /* the theme's text size (themes/light.css --theme-font-size) - every rem follows it */
+    font-size: var(--theme-font-size, 100%);
 }
 
 BODY {

@@ -10,6 +10,11 @@
 :root {
     --theme-font-family: "Exo 2", sans-serif;
 
+    /* the size of the text of the page - the rem of every size of the frames: the browser's own (16px, or what the
+       visitor set) up to 1920px wide, then growing with the window to 125% at 3840px (a 4K screen at 100% scaling) -
+       the page grows with it, the same layout. 100% - never grows. The zoom of the browser works on top. */
+    --theme-font-size: clamp(1rem, 0.2083vw + 0.75rem, 1.25rem);
+
     --theme-text: #000000;
     --theme-background: #ffffff;
 

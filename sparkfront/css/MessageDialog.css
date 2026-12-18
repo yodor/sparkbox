@@ -104,8 +104,8 @@
 }
 
 .Dialog .Inner .Content .Icon {
-    width: 64px;
-    height: 64px;
+    width: 4rem;
+    height: 4rem;
     background-repeat:no-repeat;
     background-size:contain;
     background-position: center center;
@@ -164,8 +164,8 @@
 }
 
 .Dialog.resizable .resizer {
-    width: 20px;
-    height: 20px;
+    width: 1.25rem;
+    height: 1.25rem;
     border-radius: 50%; /*magic to turn square into circle*/
     background: transparent;
     /*border: 1px solid #4286f4;*/

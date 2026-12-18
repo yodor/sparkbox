@@ -48,7 +48,7 @@
 }
 
 .ImagePopupPane .Header {
-    height:50px;
+    height:3.125rem;
     display:flex;
     flex-direction:row;
     justify-content: space-between;
@@ -57,8 +57,8 @@
 }
 
 .ImagePopupPane .Header .Button {
-    width:50px;
-    height:50px;
+    width:3.125rem;
+    height:3.125rem;
     background-repeat: no-repeat;
     background-color: transparent;
     background-size: contain;
@@ -117,7 +117,7 @@
 }
 
 .ImagePopupPane .Footer {
-    height:50px;
+    height:3.125rem;
 }
 
 @keyframes spin {

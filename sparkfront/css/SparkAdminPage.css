@@ -116,8 +116,8 @@
 .MailPreviews .list {
     display: flex;
     flex-direction: column;
-    min-width: 260px;
-    max-width: 320px;
+    min-width: 16.25rem;
+    max-width: 20rem;
 }
 
 .MailPreviews .list .item {
@@ -161,15 +161,15 @@
 .MailPreviews .view .mail {
     display: block;
     width: 100%;
-    max-width: 700px;
-    height: 720px;
+    max-width: 43.75rem;
+    height: 45rem;
     border: 1px solid #d0d5db;
     background: #f2f4f6;
 }
 
 .MailPreviews .view .plain pre {
     white-space: pre-wrap;
-    max-width: 700px;
+    max-width: 43.75rem;
 }
 
 .MailPreviews .view .error {
@@ -179,5 +179,13 @@
 @media (max-width: 800px) {
     .MailPreviews {
         flex-direction: column;
+    }
+}
+
+/* phones: the inputs at 16px at least - a smaller one makes iOS zoom into the field when it is focused (pinch zoom is
+   allowed - the viewport of SparkPage) */
+@media (pointer: coarse) {
+    .basePane INPUT, .basePane SELECT, .basePane TEXTAREA {
+        font-size: max(1rem, 16px);
     }
 }

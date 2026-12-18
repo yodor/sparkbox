@@ -216,7 +216,7 @@
     }
 
 .basePane .mainPane .TableView .viewport .ImageList IMG {
-        max-height: 64px;
+        max-height: 4rem;
     }
 
 }

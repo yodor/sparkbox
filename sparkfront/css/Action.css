@@ -16,8 +16,8 @@
     align-items: center;
     justify-content: center;
     box-sizing: border-box;
-    width: 30px;
-    height: 30px;
+    width: 1.875rem;
+    height: 1.875rem;
     padding: 0;
     margin: 0;
     border: 1px solid var(--spark-action-menu-border, #c9d3df);
@@ -37,14 +37,14 @@
 /*a button with its text - the actions without an icon (a status of the orders ...)*/
 .ActionsMenu > .Action.button {
     width: auto;
-    min-width: 30px;
+    min-width: 1.875rem;
     padding: 0 0.6em;
     background-image: none;
 }
 
 /*an icon only - the text stays for the tooltip (aria-label), hidden*/
 .ActionsMenu > .Action.button:is([action="Edit"], [action="Delete"], [action="details"], [action="Preview"]) {
-    width: 30px;
+    width: 1.875rem;
     padding: 0;
     font-size: 0;
     color: transparent;
