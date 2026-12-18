@@ -1,6 +1,7 @@
 <?php
 include_once("components/Form.php");
 include_once("components/InputComponent.php");
+include_once("components/FormTabsScript.php");
 
 
 class InputGroupRenderer extends Container
@@ -44,6 +45,11 @@ class FormRenderer extends Form
     const string SUBMIT_NAME = "SubmitForm";
 
     protected ?URL $actionURL = null;
+
+    /**
+     * The groups as tabs (setGroupTabs)
+     */
+    protected bool $groupTabs = false;
     /**
      * Default submit button
      * @var Button
@@ -156,9 +162,58 @@ class FormRenderer extends Form
 
     }
 
+    /**
+     * Show the groups of the form as tabs - one group at a time (a long settings form: Content > Config). The tab bar
+     * is rendered hidden and FormTabsScript shows it: without scripts the groups stay one under another.
+     */
+    public function setGroupTabs(bool $mode) : void
+    {
+        if ($mode && !$this->groupTabs) new FormTabsScript($this->form->getName());
+        $this->groupTabs = $mode;
+    }
+
+    /**
+     * The groups with inputs: name => InputGroup
+     * @return array<string, InputGroup>
+     */
+    protected function renderedGroups() : array
+    {
+        $result = array();
+        foreach ($this->form->getGroupNames() as $group_name) {
+            $group = $this->form->getGroup($group_name);
+            if (count($group->inputNames()) > 0) $result[$group_name] = $group;
+        }
+        return $result;
+    }
+
+    /**
+     * The tab bar of the groups (setGroupTabs) - hidden until FormTabsScript shows it
+     * @param array<string, InputGroup> $groups
+     */
+    protected function renderGroupTabs(array $groups) : void
+    {
+        $form = $this->form->getName();
+        echo "<div class='FormTabs' role='tablist' hidden>";
+        foreach ($groups as $name => $group) {
+            $id = Spark::AttributeValue("tab-" . $form . "-" . $name);
+            echo "<button type='button' role='tab' id='" . $id . "-tab' aria-controls='" . $id . "' aria-selected='false' data-tab='" . Spark::AttributeValue((string)$name) . "'>"
+                . Spark::AttributeValue(Spark::PlainText(tr($group->getTitle()))) . "</button>";
+        }
+        echo "</div>";
+    }
+
     protected function renderInputs() : void
     {
         $group_names = $this->form->getGroupNames();
+
+        $tabs = false;
+        if ($this->groupTabs) {
+            $groups = $this->renderedGroups();
+            if (count($groups) > 1) {
+                $tabs = true;
+                $this->renderGroupTabs($groups);
+            }
+        }
 
         foreach ($group_names as $group_name) {
 
@@ -175,6 +230,12 @@ class FormRenderer extends Form
             }
             else {
                 $container = new InputGroupRenderer($group);
+                if ($tabs) {
+                    $id = "tab-" . $this->form->getName() . "-" . $group_name;
+                    $container->setAttribute("id", $id);
+                    $container->setAttribute("role", "tabpanel");
+                    $container->setAttribute("aria-labelledby", $id . "-tab");
+                }
             }
 
             foreach ($inputNames as $idx2=>$inputName) {

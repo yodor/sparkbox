@@ -166,3 +166,60 @@
 }
 
 }
+
+/* the groups as tabs (FormRenderer::setGroupTabs, FormTabsScript) */
+.FormRenderer .FormTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em;
+    border-bottom: 1px solid #d5d3cd;
+    align-self: stretch;
+}
+
+.FormRenderer .FormTabs[hidden] {
+    display: none;
+}
+
+.FormRenderer .FormTabs [role=tab] {
+    font: inherit;
+    padding: 0.55em 1em;
+    margin-bottom: -1px;
+    border: 1px solid transparent;
+    border-radius: 6px 6px 0 0;
+    background: none;
+    color: #4a4f55;
+    cursor: pointer;
+}
+
+.FormRenderer .FormTabs [role=tab]:hover {
+    background: #f2f1ee;
+}
+
+.FormRenderer .FormTabs [role=tab][aria-selected=true] {
+    border-color: #d5d3cd;
+    border-bottom-color: var(--theme-background, #ffffff);
+    background: var(--theme-background, #ffffff);
+    color: inherit;
+    font-weight: bold;
+}
+
+.FormRenderer .FormTabs [role=tab]:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -3px;
+}
+
+.FormRenderer[tabs] .InputGroupRenderer[role=tabpanel] {
+    border-top: none;
+}
+
+.FormRenderer[tabs] .InputGroupRenderer[role=tabpanel] > legend {
+    display: none;
+}
+
+.FormRenderer .InputGroupRenderer[hidden] {
+    display: none;
+}
+
+.FormRenderer[tabs] {
+    min-width: min(58em, 100%);
+}
