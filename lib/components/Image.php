@@ -82,13 +82,27 @@ class Image extends Component implements IPhotoRenderer
 
     /**
      * srcset / sizes of the stored photo: a width or a square box (the storage answers two numbers only as a
-     * square, else the width) - a height alone has no width to describe, no srcset
+     * square, else the width) - the widths (w) and the sizes; a height alone (a portrait gallery, the cart) - the
+     * densities (1x, 2x: the larger heights), no sizes
      */
     protected function syncSrcset() : void
     {
         $this->removeAttribute("srcset");
         $this->removeAttribute("sizes");
-        if (!$this->srcset || $this->width < 1) return;
+        if (!$this->srcset) return;
+        if ($this->width < 1) {
+            if ($this->height < 1) return;
+            $candidates = ImageSizes::Candidates($this->height);
+            if (count($candidates) < 1) return;
+            $list = array();
+            foreach ($candidates as $size) {
+                $item = clone $this->storageItem;
+                $density = rtrim(rtrim(sprintf("%.2f", $size / $candidates[0]), "0"), ".");
+                $list[] = $item->hrefImage(0, $size)->toString() . " " . $density . "x";
+            }
+            $this->setAttribute("srcset", implode(", ", $list));
+            return;
+        }
         $square = ($this->height > 0 && ImageSizes::Allowed($this->height) === ImageSizes::Allowed($this->width));
         $candidates = ImageSizes::Candidates($this->width);
         if (count($candidates) < 1) return;

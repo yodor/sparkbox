@@ -20,6 +20,8 @@ enum ImageSize : int implements IImageSize
     case Small = 128;
     //galleries, logos, project photos
     case Thumbnail = 256;
+    //the 2x of Thumbnail - the srcset of the core sites' photos (phones, Retina and 4K screens)
+    case Medium = 512;
 
     public function pixels() : int
     {
