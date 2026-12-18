@@ -123,3 +123,56 @@ test("upload clamp: the original fits inside the box, not enlarged by default", 
     assertSame("480x720 480x720", $clamp(1000, 1500), "a tall one fits by its height");
     assertSame("640x360 640x360", $clamp(640, 360), "smaller: as it is");
 });
+
+test("srcset candidates: the asked size, the larger enabled ones up to 2x, the next one above", function () {
+    ImageSizes::Enable(...ImageSize::cases());
+    ImageSizes::Enable(275, 640, 1280);
+    assertSame(array(275, 640), ImageSizes::Candidates(275), "275: no size up to 550 - the next above");
+    assertSame(array(640, 1280), ImageSizes::Candidates(640));
+    assertSame(array(64, 128), ImageSizes::Candidates(64), "the 2x itself");
+    assertSame(array(256, 275, 640), ImageSizes::Candidates(256), "every size up to 2x and the next");
+    assertSame(array(256, 275, 640), ImageSizes::Candidates(200), "an asked size not enabled: from the one answered (256)");
+    assertSame(array(), ImageSizes::Candidates(0), "no limit - nothing to choose");
+    assertSame(array(), ImageSizes::Candidates(max(ImageSizes::Enabled())), "the largest - nothing above");
+    assertSame(array(128, 256), ImageSizes::Candidates(128, 1.5), "a smaller factor: the next one above 192");
+});
+
+test("Image: src, srcset of the candidates and sizes in rem (the asked width); a square box stays square", function () {
+    include_once("components/Image.php");
+    include_once("storage/StorageItem.php");
+    Spark::Set(Config::STORAGE_ITEM_SLUG, false);
+    ImageSizes::Enable(...ImageSize::cases());
+    ImageSizes::Enable(275, 640, 1280);
+    $html = function (Image $image) : string {
+        ob_start();
+        $image->render();
+        return html_entity_decode(ob_get_clean());
+    };
+    $image = new Image();
+    $image->setStorageItem(new StorageItem(7, "PicsBean"));
+    $image->setPhotoSize(275, 275);
+    $image->setAttribute("loading", "lazy");
+    $out = $html($image);
+    assertTrue(preg_match("/srcset=['\"]([^'\"]+)['\"]/", $out, $m) === 1, "a srcset: $out");
+    $parts = array_map("trim", explode(",", $m[1]));
+    assertSame(2, count($parts));
+    assertTrue(str_ends_with($parts[0], " 275w") && str_contains($parts[0], "width=275") && str_contains($parts[0], "height=275"), $parts[0]);
+    assertTrue(str_ends_with($parts[1], " 640w") && str_contains($parts[1], "width=640") && str_contains($parts[1], "height=640"), $parts[1]);
+    assertTrue(preg_match("/sizes=['\"]17\.1875rem['\"]/", $out) === 1, "sizes: $out");
+
+    $image = new Image();
+    $image->setStorageItem(new StorageItem(7, "PicsBean"));
+    $image->setPhotoSize(640);
+    $image->setSizes("100vw");
+    $out = $html($image);
+    assertTrue(str_contains($out, "width=1280&height=0 1280w") && preg_match("/sizes=['\"]100vw['\"]/", $out) === 1, "a width: $out");
+
+    $image->setSrcset(false);
+    $out = $html($image);
+    assertTrue(!str_contains($out, "srcset") && !str_contains($out, "sizes="), "off: $out");
+
+    $image = new Image();
+    $image->setStorageItem(new StorageItem(7, "PicsBean"));
+    $image->setPhotoSize(0, 256);
+    assertTrue(!str_contains($html($image), "srcset"), "a height alone: no srcset");
+});

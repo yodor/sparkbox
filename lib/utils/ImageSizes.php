@@ -95,6 +95,27 @@ final class ImageSizes
     }
 
     /**
+     * The sizes of a srcset for a photo asked at '$pixels': the size the storage answers for it (Allowed), then the
+     * enabled sizes above it up to '$factor' times as large - and the next one above when none reaches it (275: 275,
+     * 640; 640: 640, 1280). Smallest first. Empty when there is nothing to choose: no limit (0), no enabled size,
+     * no size above.
+     * @return array<int>
+     */
+    public static function Candidates(int $pixels, float $factor = 2.0) : array
+    {
+        $base = ImageSizes::Allowed($pixels);
+        if ($base < 1 || count(ImageSizes::$enabled) < 1) return array();
+        $result = array($base);
+        $target = $base * $factor;
+        foreach (ImageSizes::Enabled() as $size) {
+            if ($size <= $base) continue;
+            $result[] = $size;
+            if ($size >= $target) break;
+        }
+        return (count($result) > 1) ? $result : array();
+    }
+
+    /**
      * The size the storage answers for '$pixels': the same when enabled, else the next larger enabled one, else the
      * largest enabled one; 0 stays 0 (no limit). With no size enabled at all: as asked.
      */

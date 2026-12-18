@@ -13,6 +13,18 @@ class Image extends Component implements IPhotoRenderer
 
     protected ?StorageItem $storageItem = null;
 
+    /**
+     * The srcset of the photo: the same photo in the larger enabled sizes (ImageSizes::Candidates) - the browser
+     * takes the one the box needs at the pixel density of the screen (a phone, a Retina or 4K screen: the larger)
+     */
+    protected bool $srcset = true;
+
+    /**
+     * The 'sizes' of the srcset - the width of the box on the page. '' - the asked width in rem (the frames are in
+     * rem since 325: 275px = 17.1875rem) - the asked file at the pixel density 1, as before the srcset
+     */
+    protected string $sizes = "";
+
     function __clone()
     {
         if ($this->storageItem instanceof StorageItem) {
@@ -64,7 +76,53 @@ class Image extends Component implements IPhotoRenderer
         if ($this->storageItem instanceof StorageItem) {
             $src = $this->storageItem->hrefImage($this->width, $this->height);
             $this->setAttribute("src", $src);
+            $this->syncSrcset();
         }
+    }
+
+    /**
+     * srcset / sizes of the stored photo: a width or a square box (the storage answers two numbers only as a
+     * square, else the width) - a height alone has no width to describe, no srcset
+     */
+    protected function syncSrcset() : void
+    {
+        $this->removeAttribute("srcset");
+        $this->removeAttribute("sizes");
+        if (!$this->srcset || $this->width < 1) return;
+        $square = ($this->height > 0 && ImageSizes::Allowed($this->height) === ImageSizes::Allowed($this->width));
+        $candidates = ImageSizes::Candidates($this->width);
+        if (count($candidates) < 1) return;
+
+        $list = array();
+        foreach ($candidates as $size) {
+            $item = clone $this->storageItem;
+            $list[] = $item->hrefImage($size, $square ? $size : 0)->toString() . " " . $size . "w";
+        }
+        $this->setAttribute("srcset", implode(", ", $list));
+
+        //the asked width in rem: at the pixel density 1 the asked file, at 2 and 3 (phones, Retina, 4K) the larger,
+        //and the larger on a wide screen too (the rem grows past 1920px - the theme's text size)
+        $sizes = $this->sizes;
+        if ($sizes === "") $sizes = rtrim(rtrim(sprintf("%.4f", $this->width / 16), "0"), ".") . "rem";
+        $this->setAttribute("sizes", $sizes);
+    }
+
+    /**
+     * The srcset on / off (on by default) - off for a photo shown smaller than it is asked (a swatch), or where only
+     * the src is read (a mail)
+     */
+    public function setSrcset(bool $mode) : void
+    {
+        $this->srcset = $mode;
+    }
+
+    /**
+     * The width of the box of the photo on the page for the browser's choice ('sizes'): '17rem', '100vw',
+     * '(max-width: 640px) 50vw, 17rem', 'auto, 40rem' (auto - a lazy image only). '' - the asked width in rem
+     */
+    public function setSizes(string $sizes) : void
+    {
+        $this->sizes = trim($sizes);
     }
 
     /**
