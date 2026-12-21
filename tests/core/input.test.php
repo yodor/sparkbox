@@ -74,6 +74,11 @@ test("SingleScriptValidator: a word mixing Latin and Cyrillic letters is refused
     }
     assertTrue(str_contains($check("Ckутeри"), "'Ckутeри'"), "a mixed word");
     assertTrue(str_contains($check("Апарат WSЕ 250"), "'WSЕ'"), "the Cyrillic Е in a Latin word");
+    //the same check without a form (the store admin boards)
+    $thrown = "";
+    try { SingleScriptValidator::Check("Черен, Бял, Чeрвен"); } catch (Exception $e) { $thrown = $e->getMessage(); }
+    assertTrue(str_contains($thrown, "'Чeрвен'"), "Check names the word: $thrown");
+    SingleScriptValidator::Check("S, M, XL, Черен");
     //required: the empty value first
     $required = DataInputFactory::Create(InputType::TEXT, "name", "Name", 1);
     $required->setValidator(new SingleScriptValidator());

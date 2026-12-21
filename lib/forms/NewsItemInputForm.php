@@ -1,5 +1,6 @@
 <?php
 include_once("forms/InputForm.php");
+include_once("input/validators/SingleScriptValidator.php");
 
 class NewsItemInputForm extends InputForm
 {
@@ -10,6 +11,7 @@ class NewsItemInputForm extends InputForm
         parent::__construct();
 
         $field = DataInputFactory::Create(InputType::TEXT, "item_title", "Title", 1);
+        $field->setValidator(new SingleScriptValidator());
         $field->enableTranslator(true);
         $this->addInput($field);
 

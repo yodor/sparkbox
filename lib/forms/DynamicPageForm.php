@@ -5,6 +5,7 @@ include_once("input/processors/ListValueProcessor.php");
 include_once("input/renderers/CheckField.php");
 include_once("utils/DynamicPageRoles.php");
 include_once("forms/SEOInputGroup.php");
+include_once("input/validators/SingleScriptValidator.php");
 
 /**
  * A dynamic page (Content > Pages): title, text, the places of the site it takes (the registered DynamicPageRoles -
@@ -18,6 +19,7 @@ class DynamicPageForm extends InputForm
         parent::__construct();
 
         $field = DataInputFactory::Create(InputType::TEXT,"item_title", "Title", 1);
+        $field->setValidator(new SingleScriptValidator());
         $field->enableTranslator(true);
         $this->addInput($field);
 

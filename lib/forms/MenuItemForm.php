@@ -6,6 +6,7 @@ include_once("beans/DynamicPagesBean.php");
 include_once("utils/url/DynamicPageURL.php");
 include_once("utils/menu/MenuServiceLinks.php");
 include_once("iterators/ArrayDataIterator.php");
+include_once("input/validators/SingleScriptValidator.php");
 
 class MenuItemForm extends InputForm
 {
@@ -16,6 +17,7 @@ class MenuItemForm extends InputForm
         parent::__construct();
 
         $field = DataInputFactory::Create(InputType::TEXT, "menu_title", "Menu Title", 1);
+        $field->setValidator(new SingleScriptValidator());
         $field->enableTranslator(true);
         $this->addInput($field);
 

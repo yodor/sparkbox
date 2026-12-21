@@ -254,14 +254,14 @@ enum Config
     const string STORAGE_ITEM_SLUG = "STORAGE_ITEM_SLUG";
 
     /**
-     * Transliterate when slugging
+     * Transliterate when slugging - false keeps the letters of any alphabet in the addresses
      * Default(bool): true
      */
     const string SLUG_TRANSLITERATE = "SLUG_TRANSLITERATE";
 
     /**
-     * Transliteration ID
-     * Default(string): Bulgarian-Latin/BGN
+     * Transliteration: "bg" the Bulgarian streamlined system (Spark::Transliterate), else an ICU transliterator id
+     * Default(string): bg
      */
     const string TRANSLITERATOR_ID = "TRANSLITATOR_ID";
 

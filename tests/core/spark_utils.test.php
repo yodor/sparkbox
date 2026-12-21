@@ -47,3 +47,26 @@ test("Spark::ScriptValue: a JavaScript literal no text can break out of - script
     try { Spark::ScriptValue("\xB1\x31"); } catch (JsonException $e) { $thrown = true; }
     assertSame(true, $thrown, "broken UTF-8 throws");
 });
+
+test("Spark::Slugify: Bulgarian by the streamlined system, other scripts by ICU, Unicode letters kept when SLUG_TRANSLITERATE is off", function () {
+    $transliterate = Spark::Get(Config::SLUG_TRANSLITERATE);
+    $id = Spark::Get(Config::TRANSLITERATOR_ID);
+    try {
+        Spark::Set(Config::SLUG_TRANSLITERATE, true);
+        Spark::Set(Config::TRANSLITERATOR_ID, "bg");
+        assertSame("obshti-uslovia", Spark::Slugify("Общи условия"), "щ sht, ия at the end ia");
+        assertSame("gradat-pod-maglata", Spark::Slugify("Градът под мъглата"), "ъ a");
+        assertSame("lisitsata-koyato-broeshe-oblatsi", Spark::Slugify("Лисицата, която броеше облаци"), "ц ts, я ya, punctuation out");
+        assertSame("tsvete-yuzhna-yabalka-yordan", Spark::Slugify("Цвете ЮЖНА Ябълка Йордан"), "upper case, ю yu, ж zh, й y");
+        assertSame("istoria-na-bulgaria", Spark::Slugify("История на България"), "the law's exception");
+        assertSame("iphone-15-pro", Spark::Slugify("iPhone 15 Про"), "Latin, digits");
+        assertSame("cafe-muller", Spark::Slugify("Café Müller"), "accents");
+        assertSame("hey", Spark::Slugify("  --Хей!!  "), "no dashes at the ends");
+        Spark::Set(Config::SLUG_TRANSLITERATE, false);
+        assertSame("тениска-планина-2", Spark::Slugify("Тениска Планина, 2!"), "letters of any alphabet kept");
+    }
+    finally {
+        Spark::Set(Config::SLUG_TRANSLITERATE, $transliterate);
+        Spark::Set(Config::TRANSLITERATOR_ID, $id);
+    }
+});

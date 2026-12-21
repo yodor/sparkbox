@@ -320,6 +320,10 @@ The admin module (`SparkAdminPage`) is the same for every site. A layer, a featu
   opened from (`Navigation`, by path).
 - **Plugins.** Settings > Plugins lists the plugins of the site (sparkplugins) with their version and a Settings button
   that opens the plugin's own settings ([docs/module-engine.md](docs/module-engine.md#plugins)).
+- **One alphabet per word.** The names people search for and that make addresses (products, categories, brands,
+  sections, options and their values, classes, attributes, pages, news, menu items) refuse a word that mixes Latin and
+  Cyrillic letters - a look-alike 'е' or 'С' from the other keyboard (`SingleScriptValidator`, `::Check()` outside a
+  form).
 - **Help and tooltips.** The ? of a page shows `templates/modules/<module>/help/<language>/<path>.html` (a path
   without its own takes the one above it). Every icon action has a translated tooltip and `aria-label`.
 - **Content > Menus.** The menu items of the site. Besides links, an item can be drawn from the content
@@ -374,6 +378,10 @@ extend it rather than duplicate it:
 - `ScriptValue()` for any PHP value written into page JavaScript (never a bare `json_encode`);
 - `AttributeValue()`, `PlainText()`, `MetaDescription()`;
 - `Base64URLEncode()` / `Decode()`, `DateFormat()` / `MonthName()` (the site language).
+- `Slugify()` / `Transliterate()` - the words of an address: Bulgarian by the streamlined system ('Общи условия'
+  → `obshti-uslovia`, `TRANSLITERATOR_ID` "bg"; another value is an ICU id), other scripts by ICU;
+  `SLUG_TRANSLITERATE` false keeps the letters of any alphabet. The pages find their item by its id and answer a
+  stale slug with a 301 to the current one, so a new slug never breaks an old link.
 
 
 Tools

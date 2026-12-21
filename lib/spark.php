@@ -466,7 +466,7 @@ final class Spark {
         Spark::Set(Config::STORAGE_ITEM_SLUG, FALSE);
 
         Spark::Set(Config::SLUG_TRANSLITERATE, true);
-        Spark::Set(Config::TRANSLITERATOR_ID, "Bulgarian-Latin/BGN");
+        Spark::Set(Config::TRANSLITERATOR_ID, "bg");
 
         Spark::Set(Config::TIMEZONE, "Europe/Sofia");
 
@@ -659,27 +659,50 @@ final class Spark {
         return substr(bin2hex(random_bytes((int)ceil($length / 2))), 0, $length);
     }
 
-    final static public function Slugify(string $text) : string
+    /**
+     * The Bulgarian streamlined system (Закон за транслитерацията, 2009) - lower case
+     */
+    const array TRANSLIT_BG = array(
+        "а" => "a", "б" => "b", "в" => "v", "г" => "g", "д" => "d", "е" => "e", "ж" => "zh", "з" => "z", "и" => "i",
+        "й" => "y", "к" => "k", "л" => "l", "м" => "m", "н" => "n", "о" => "o", "п" => "p", "р" => "r", "с" => "s",
+        "т" => "t", "у" => "u", "ф" => "f", "х" => "h", "ц" => "ts", "ч" => "ch", "ш" => "sh", "щ" => "sht", "ъ" => "a",
+        "ь" => "y", "ю" => "yu", "я" => "ya",
+    );
+
+    /**
+     * '$text' in Latin letters, lower case. Config::TRANSLITERATOR_ID "bg" (default): the Bulgarian streamlined system -
+     * 'щ' sht, 'ъ' a, 'ц' ts, 'ия' at the end of a word ia, 'България' Bulgaria (the law's exception); then any other
+     * script by ICU (Any-Latin; Latin-ASCII). Another value is an ICU transliterator id ("Russian-Latin/BGN").
+     */
+    final static public function Transliterate(string $text) : string
     {
-        // Convert to lowercase and normalize special characters
-        $text = mb_strtolower($text, 'UTF-8');
-
-        //if (SLUG_TRANSLITERATE){}
-        // Transliterate non-ASCII characters to their ASCII equivalents
-        $text = transliterator_transliterate('Any-Latin; Latin-ASCII; Lower();', $text);
-
-        // Remove any remaining special characters
-        $text = preg_replace('/[^a-z0-9\s-]/', '', $text);
-
-        // Replace spaces and multiple hyphens with single hyphen
-        $text = preg_replace('/[\s-]+/', '-', trim($text));
-
-        // Remove hyphens from start and end
-        $text = trim($text, '-');
-
-        return $text;
+        $text = mb_strtolower($text, "UTF-8");
+        $id = (string)Spark::Get(Config::TRANSLITERATOR_ID);
+        if ($id === "" || $id === "bg") {
+            $text = preg_replace("/(?<!\\p{L})българия(?!\\p{L})/u", "bulgaria", $text);
+            $text = preg_replace("/ия(?!\\p{L})/u", "ia", $text);
+            $text = strtr($text, Spark::TRANSLIT_BG);
+            $id = "Any-Latin; Latin-ASCII";
+        }
+        $latin = transliterator_transliterate("$id; Lower();", $text);
+        return ($latin === false) ? $text : $latin;
     }
 
+    /**
+     * '$text' as a part of an address: lower case words joined by '-'. Config::SLUG_TRANSLITERATE (default true): in
+     * Latin letters (Spark::Transliterate) and digits only; false: the letters of any alphabet are kept ('/тениска-планина/').
+     * Only the look of an address - the pages find their item by its id and 301 a stale slug to the current one.
+     */
+    final static public function Slugify(string $text) : string
+    {
+        if (Spark::Get(Config::SLUG_TRANSLITERATE) === false) {
+            $text = preg_replace("/[^\\p{L}\\p{N}\\s-]/u", "", mb_strtolower($text, "UTF-8"));
+        }
+        else {
+            $text = preg_replace("/[^a-z0-9\\s-]/", "", Spark::Transliterate($text));
+        }
+        return trim(preg_replace("/[\\s-]+/u", "-", trim($text)), "-");
+    }
 
     /**
      * Escapes a string to be safe for HTML attribute values and element content.
