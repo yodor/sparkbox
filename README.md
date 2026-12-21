@@ -331,7 +331,8 @@ The admin module (`SparkAdminPage`) is the same for every site. A layer, a featu
   category with its sub categories, all the top categories, the sections, the brands). The link keeps the kind
   (`{category:5:sub}`), and the items are drawn when the menu is built.
 - **Settings > Mails.** A preview and a test send of every mail (`<layer>/mails/previews.php`, `MailPreviews`). The
-  mails are templates in one frame (`MailView`: the logo, `MAIL_ACCENT_COLOR`).
+  mails are templates in one frame (`MailView`: the logo, `MAIL_ACCENT_COLOR`). Lines set there, plain text: a note
+  at the end of a mail and the footer of every mail (ConfigBean section `mails`, `MailView::Line()`).
 
 
 Modules
@@ -378,10 +379,10 @@ extend it rather than duplicate it:
 - `ScriptValue()` for any PHP value written into page JavaScript (never a bare `json_encode`);
 - `AttributeValue()`, `PlainText()`, `MetaDescription()`;
 - `Base64URLEncode()` / `Decode()`, `DateFormat()` / `MonthName()` (the site language).
-- `Slugify()` / `Transliterate()` - the words of an address: Bulgarian by the streamlined system ('Общи условия'
-  → `obshti-uslovia`, `TRANSLITERATOR_ID` "bg"; another value is an ICU id), other scripts by ICU;
-  `SLUG_TRANSLITERATE` false keeps the letters of any alphabet. The pages find their item by its id and answer a
-  stale slug with a 301 to the current one, so a new slug never breaks an old link.
+- `Slugify()` / `Transliterate()` - the words of an address, by the rules of the site's language (`DEFAULT_LOCALE`,
+  `LocaleLanguage()`): Bulgarian by the streamlined system ('Общи условия' → `obshti-uslovia`), Russian, Ukrainian,
+  Greek and other alphabets by their ICU transliterator, then anything else by ICU. The pages find their item by its id
+  and answer a stale slug with a 301 to the current one, so a new slug never breaks an old link.
 
 
 Tools

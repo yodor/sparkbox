@@ -45,8 +45,8 @@ test("texts: the packs of the layers, the site overrides the core, English witho
 });
 
 test("codes: two-letter from a locale or an old three-letter code", function () {
-    assertSame("bg", Translator::LocaleLanguage("bg-bg"));
-    assertSame("en", Translator::LocaleLanguage(""));
+    assertSame("bg", Spark::LocaleLanguage("bg-bg"));
+    assertSame("en", Spark::LocaleLanguage(""));
     foreach (array("bgr" => "bg", "bgn" => "bg", "bul" => "bg", "eng" => "en", "ell" => "el", "gre" => "el", "bg" => "bg") as $old => $code) {
         assertSame($code, Translator::CodeOf($old), $old);
     }

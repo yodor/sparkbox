@@ -1,6 +1,5 @@
 <?php
 include_once("beans/DBTableBean.php");
-include_once("utils/Translator.php");
 
 class LanguagesBean extends DBTableBean
 {
@@ -30,7 +29,7 @@ CREATE TABLE `languages` (
         parent::CreateTable($createText);
 
         $rows = array("en" => "english");
-        $code = Translator::LocaleLanguage((string)Spark::Get(Config::DEFAULT_LOCALE));
+        $code = Spark::LocaleLanguage();
         if ($code !== "en") {
             //the English name of the code ('bg' - 'bulgarian')
             $name = strtolower((string)Locale::getDisplayLanguage($code, "en"));

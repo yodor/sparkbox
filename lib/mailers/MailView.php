@@ -1,5 +1,6 @@
 <?php
 include_once("utils/language.php");
+include_once("beans/ConfigBean.php");
 
 /**
  * The HTML of a mail: a template of the layers inside the mail frame.
@@ -17,11 +18,22 @@ include_once("utils/language.php");
  *   images/logo_mail.png, images/logo_mail.jpg, images/logo.png, images/logo.jpg - else the title of the site as text.
  * The colours of the frame: Config::MAIL_ACCENT_COLOR (the line above the logo, buttons, links),
  * Config::MAIL_HEADER_BACKGROUND (the logo band - a logo made for a dark header).
+ *
+ * Lines set in the admin (Settings > Mails, ConfigBean section 'mails'), plain text:
+ *   the footer of every mail - above the site's name and address (company details, a phone);
+ *   a note per mail - after its content ('note_<name>': opening hours of the holidays, a promotion).
  */
 class MailView
 {
     const string FOLDER = "mails";
     const string FRAME = "frame";
+
+    /**
+     * The ConfigBean section of the lines set in the admin: KEY_FOOTER, KEY_NOTE . <name>
+     */
+    const string CONFIG_SECTION = "mails";
+    const string KEY_FOOTER = "footer";
+    const string KEY_NOTE = "note_";
 
     /**
      * The site logo files a mail may use, in this order (below the site root)
@@ -57,7 +69,38 @@ class MailView
     public static function Render(string $name, array $data = array(), string $title = "") : string
     {
         $view = new MailView($data, $title);
-        return MailView::Frame($view->template($name), $title);
+        $content = $view->template($name);
+        $note = MailView::Line(MailView::KEY_NOTE . $name);
+        if ($note !== "") $content .= $view->text($note);
+        return MailView::Frame($content, $title);
+    }
+
+    /**
+     * A line set in the admin (Settings > Mails) - MailView::KEY_FOOTER, MailView::KEY_NOTE . '<name>'; "" when not set
+     * (or no database - the mail still goes)
+     */
+    public static function Line(string $key) : string
+    {
+        try {
+            $config = new ConfigBean();
+            $config->setSection(MailView::CONFIG_SECTION);
+            return trim((string)$config->get($key, ""));
+        }
+        catch (Exception $e) {
+            Debug::ErrorLog("Mail line '$key' not read: " . $e->getMessage());
+            return "";
+        }
+    }
+
+    /**
+     * Sets the line '$key' (Settings > Mails) - "" clears it
+     * @throws Exception
+     */
+    public static function SetLine(string $key, string $text) : void
+    {
+        $config = new ConfigBean();
+        $config->setSection(MailView::CONFIG_SECTION);
+        $config->set($key, trim(str_replace("\r\n", "\n", $text)));
     }
 
     /**

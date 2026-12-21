@@ -1,6 +1,7 @@
 <?php
 include_once("templates/TemplateContent.php");
 include_once("mailers/MailPreviews.php");
+include_once("mailers/MailView.php");
 include_once("components/Container.php");
 include_once("components/TextComponent.php");
 include_once("pages/SparkPage.php");
@@ -15,12 +16,17 @@ include_once("objects/OrderColumn.php");
  * ::Addresses, information only), then every mail of the layers (MailPreviews) as it is sent - the subject, the HTML in a frame, the
  * plain text part - and a test send to an administrator of the site (the one logged in by default; a shop owner who
  * is an administrator sees the mails in his own mailbox). Only the addresses of the active administrators.
+ * The lines of the mails: a note at the end of the selected mail and the footer of every mail (MailView::Line) -
+ * plain text, saved from the panel above the preview.
  */
 class MailPreviewsContent extends TemplateContent
 {
     const string KEY_MAIL = "mail";
     const string KEY_SEND = "send_test";
     const string KEY_RECIPIENT = "recipient";
+    const string KEY_LINES = "save_lines";
+    const string KEY_NOTE = "mail_note";
+    const string KEY_FOOTER = "mail_footer";
 
     /**
      * @var array<string, array{0: string, 1: Closure}>
@@ -77,7 +83,12 @@ class MailPreviewsContent extends TemplateContent
     public function processInput(): void
     {
         parent::processInput();
-        if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST" || !isset($_POST[MailPreviewsContent::KEY_SEND])) return;
+        if (($_SERVER["REQUEST_METHOD"] ?? "") !== "POST") return;
+        if (isset($_POST[MailPreviewsContent::KEY_LINES])) {
+            $this->saveLines((string)$_POST[MailPreviewsContent::KEY_LINES]);
+            return;
+        }
+        if (!isset($_POST[MailPreviewsContent::KEY_SEND])) return;
 
         $name = (string)$_POST[MailPreviewsContent::KEY_SEND];
         //the chosen administrator - only an address of an active administrator, else the one logged in
@@ -90,6 +101,24 @@ class MailPreviewsContent extends TemplateContent
             $mailer->setRecipient($email);
             if (!$mailer->send()) throw new Exception(tr("The mail was not sent - see the error log"));
             Session::SetAlert(tr("The test mail was sent to %s", $email));
+        }
+        catch (Exception $e) {
+            Session::SetAlert($e->getMessage());
+        }
+        header("Location: " . $this->mailURL($name)->toString());
+        exit;
+    }
+
+    /**
+     * Saves the note of the mail '$name' and the footer of every mail, back to the page of the mail
+     */
+    protected function saveLines(string $name) : void
+    {
+        try {
+            if (!isset($this->mails[$name])) throw new Exception(tr("Unknown mail"));
+            MailView::SetLine(MailView::KEY_NOTE . $name, mb_substr((string)($_POST[MailPreviewsContent::KEY_NOTE] ?? ""), 0, 2000));
+            MailView::SetLine(MailView::KEY_FOOTER, mb_substr((string)($_POST[MailPreviewsContent::KEY_FOOTER] ?? ""), 0, 1000));
+            Session::SetAlert(tr("The lines of the mails are saved"));
         }
         catch (Exception $e) {
             Session::SetAlert($e->getMessage());
@@ -149,6 +178,22 @@ class MailPreviewsContent extends TemplateContent
         $view->setComponentClass("view");
         $this->cmp->items()->append($view);
         if ($this->selected === "") return;
+        $esc = fn(string $text) : string => Spark::AttributeValue($text);
+
+        //the lines set here: the note of this mail, the footer of every mail
+        $note = MailView::Line(MailView::KEY_NOTE . $this->selected);
+        $footer = MailView::Line(MailView::KEY_FOOTER);
+        $lines = new TextComponent("", "lines");
+        $lines->setTagName("details");
+        if ($note !== "" || $footer !== "") $lines->setAttribute("open", "");
+        $lines->setContents("<summary>" . $esc(tr("Lines of the mails")) . "</summary>"
+            . "<form method='post'>"
+            . "<label>" . $esc(tr("Note at the end of this mail")) . "<textarea name='" . MailPreviewsContent::KEY_NOTE . "' rows='3' maxlength='2000'>" . $esc($note) . "</textarea></label>"
+            . "<label>" . $esc(tr("Footer of every mail")) . "<textarea name='" . MailPreviewsContent::KEY_FOOTER . "' rows='3' maxlength='1000'>" . $esc($footer) . "</textarea></label>"
+            . "<div class='hint'>" . $esc(tr("Plain text - shown as written, with its line breaks. The footer stands above the name and the address of the site.")) . "</div>"
+            . "<button type='submit' class='ColorButton' name='" . MailPreviewsContent::KEY_LINES . "' value='" . $esc($this->selected) . "'>" . $esc(tr("Save")) . "</button>"
+            . "</form>");
+        $view->items()->append($lines);
 
         try {
             $mailer = MailPreviews::Create($this->selected);
@@ -171,6 +216,7 @@ class MailPreviewsContent extends TemplateContent
                 . "<button type='submit' class='ColorButton' name='" . MailPreviewsContent::KEY_SEND . "' value='" . $e($this->selected) . "'"
                 . ((count($recipients) < 1) ? " disabled" : "") . ">" . $e(tr("Send")) . "</button></form>");
             $view->items()->append($head);
+
 
             //the mail in a sandboxed frame (no scripts, no forms) - srcdoc escaped fully (the entities of the mail too)
             $frame = new TextComponent("", "frame");

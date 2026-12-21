@@ -48,12 +48,11 @@ test("Spark::ScriptValue: a JavaScript literal no text can break out of - script
     assertSame(true, $thrown, "broken UTF-8 throws");
 });
 
-test("Spark::Slugify: Bulgarian by the streamlined system, other scripts by ICU, Unicode letters kept when SLUG_TRANSLITERATE is off", function () {
-    $transliterate = Spark::Get(Config::SLUG_TRANSLITERATE);
-    $id = Spark::Get(Config::TRANSLITERATOR_ID);
+test("Spark::Slugify: by the rules of the language - Bulgarian streamlined, other alphabets by ICU, the site's language by default", function () {
+    $locale = Spark::Get(Config::DEFAULT_LOCALE);
     try {
-        Spark::Set(Config::SLUG_TRANSLITERATE, true);
-        Spark::Set(Config::TRANSLITERATOR_ID, "bg");
+        Spark::Set(Config::DEFAULT_LOCALE, "bg-bg");
+        assertSame("bg", Spark::LocaleLanguage(), "the site's language");
         assertSame("obshti-uslovia", Spark::Slugify("Общи условия"), "щ sht, ия at the end ia");
         assertSame("gradat-pod-maglata", Spark::Slugify("Градът под мъглата"), "ъ a");
         assertSame("lisitsata-koyato-broeshe-oblatsi", Spark::Slugify("Лисицата, която броеше облаци"), "ц ts, я ya, punctuation out");
@@ -62,11 +61,16 @@ test("Spark::Slugify: Bulgarian by the streamlined system, other scripts by ICU,
         assertSame("iphone-15-pro", Spark::Slugify("iPhone 15 Про"), "Latin, digits");
         assertSame("cafe-muller", Spark::Slugify("Café Müller"), "accents");
         assertSame("hey", Spark::Slugify("  --Хей!!  "), "no dashes at the ends");
-        Spark::Set(Config::SLUG_TRANSLITERATE, false);
-        assertSame("тениска-планина-2", Spark::Slugify("Тениска Планина, 2!"), "letters of any alphabet kept");
+        //another language
+        assertSame("shchi-i-kasha", Spark::Slugify("Щи и каша", "ru"), "Russian: щ shch");
+        assertSame("lviv", Spark::Slugify("Львів", "uk"), "Ukrainian");
+        assertSame("athina", Spark::Slugify("Αθήνα", "el"), "Greek");
+        Spark::Set(Config::DEFAULT_LOCALE, "ru-ru");
+        assertSame("shchi", Spark::Slugify("Щи"), "the site's language: Russian");
+        Spark::Set(Config::DEFAULT_LOCALE, "en-us");
+        assertSame("cafe", Spark::Slugify("Café"), "no rules of its own: ICU");
     }
     finally {
-        Spark::Set(Config::SLUG_TRANSLITERATE, $transliterate);
-        Spark::Set(Config::TRANSLITERATOR_ID, $id);
+        Spark::Set(Config::DEFAULT_LOCALE, $locale);
     }
 });

@@ -74,7 +74,7 @@ class Translator implements IRequestProcessor, IGETConsumer
 
     private function __construct()
     {
-        $this->code = Translator::LocaleLanguage((string)Spark::Get(Config::DEFAULT_LOCALE));
+        $this->code = Spark::LocaleLanguage();
         if (!Spark::GetBoolean(Config::TRANSLATOR_ENABLED)) return;
 
         try {
@@ -88,15 +88,6 @@ class Translator implements IRequestProcessor, IGETConsumer
         catch (Exception $e) {
             Debug::ErrorLog("Translator: " . $e->getMessage());
         }
-    }
-
-    /**
-     * The two-letter code of a locale ('bg-bg', 'bg_BG' - 'bg'), "en" for none
-     */
-    public static function LocaleLanguage(string $locale) : string
-    {
-        $code = strtolower(substr(trim($locale), 0, 2));
-        return preg_match("/^[a-z]{2}$/", $code) ? $code : "en";
     }
 
     /**

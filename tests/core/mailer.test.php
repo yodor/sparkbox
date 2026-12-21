@@ -109,3 +109,20 @@ test("a failed send returns false and is logged", function () {
     assertTrue(str_contains($logged, "TestMailer: PHPMailer error"), "PHPMailer error not logged: " . $logged);
     assertTrue(str_contains($logged, "TestMailer: sending to 'client@example.com' failed"), "failure not logged");
 });
+
+test("the lines set in the admin: the note of a mail after its content, the footer of every mail - escaped, line breaks kept", function () {
+    try {
+        MailView::SetLine(MailView::KEY_NOTE . "password_reset", "Holidays: <closed>\nuntil the 4th");
+        MailView::SetLine(MailView::KEY_FOOTER, "Example Ltd\nPhone 0888");
+        $html = (new TemplateMailer(array("site" => "S", "link" => "https://example.com/r")))->document();
+        assertTrue(str_contains($html, "Holidays: &lt;closed&gt;<br>until the 4th"), "the note escaped, its line break kept");
+        assertTrue(str_contains($html, "Example Ltd<br>Phone 0888"), "the footer");
+        assertTrue(strpos($html, "Holidays") < strpos($html, "Example Ltd"), "the note before the footer");
+        MailView::SetLine(MailView::KEY_NOTE . "password_reset", "");
+        assertTrue(!str_contains((new TemplateMailer(array("site" => "S", "link" => "https://example.com/r")))->document(), "Holidays"), "cleared");
+    }
+    finally {
+        MailView::SetLine(MailView::KEY_NOTE . "password_reset", "");
+        MailView::SetLine(MailView::KEY_FOOTER, "");
+    }
+});

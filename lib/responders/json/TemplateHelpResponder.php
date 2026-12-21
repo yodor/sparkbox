@@ -1,7 +1,6 @@
 <?php
 include_once("responders/json/JSONResponder.php");
 include_once("templates/Module.php");
-include_once("utils/Translator.php");
 
 class TemplateHelpResponder extends JSONResponder
 {
@@ -47,7 +46,7 @@ class TemplateHelpResponder extends JSONResponder
      */
     public static function HelpFile(string $path) : string
     {
-        $languages = array_unique(array(Translator::LocaleLanguage((string)Spark::Get(Config::DEFAULT_LOCALE)), "en"));
+        $languages = array_unique(array(Spark::LocaleLanguage(), "en"));
         $parts = explode(".", $path);
         //the path, then the paths above it - in the site language, then English
         foreach ($languages as $language) {

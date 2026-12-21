@@ -158,6 +158,44 @@
     max-width: 100%;
 }
 
+.MailPreviews .view .lines {
+    margin: 0 0 12px 0;
+    max-width: 43.75rem;
+}
+
+.MailPreviews .view .lines summary {
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+.MailPreviews .view .lines form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 0;
+}
+
+.MailPreviews .view .lines label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.MailPreviews .view .lines textarea {
+    width: 100%;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.MailPreviews .view .lines .hint {
+    color: #6b7280;
+    font-size: 0.875em;
+}
+
+.MailPreviews .view .lines button {
+    align-self: flex-start;
+}
+
 .MailPreviews .view .mail {
     display: block;
     width: 100%;

@@ -465,9 +465,6 @@ final class Spark {
 
         Spark::Set(Config::STORAGE_ITEM_SLUG, FALSE);
 
-        Spark::Set(Config::SLUG_TRANSLITERATE, true);
-        Spark::Set(Config::TRANSLITERATOR_ID, "bg");
-
         Spark::Set(Config::TIMEZONE, "Europe/Sofia");
 
         Spark::Set(Config::THEME, "light");
@@ -670,38 +667,62 @@ final class Spark {
     );
 
     /**
-     * '$text' in Latin letters, lower case. Config::TRANSLITERATOR_ID "bg" (default): the Bulgarian streamlined system -
-     * 'щ' sht, 'ъ' a, 'ц' ts, 'ия' at the end of a word ia, 'България' Bulgaria (the law's exception); then any other
-     * script by ICU (Any-Latin; Latin-ASCII). Another value is an ICU transliterator id ("Russian-Latin/BGN").
+     * The ICU transliterators of the languages with an alphabet of their own (two-letter code => ICU id)
      */
-    final static public function Transliterate(string $text) : string
+    const array TRANSLIT_ICU = array(
+        "ru" => "Russian-Latin/BGN", "uk" => "Ukrainian-Latin/BGN", "be" => "Belarusian-Latin/BGN",
+        "mk" => "Macedonian-Latin/BGN", "sr" => "Serbian-Latin/BGN", "kk" => "Kazakh-Latin/BGN",
+        "ky" => "Kirghiz-Latin/BGN", "mn" => "Mongolian-Latin/BGN", "el" => "Greek-Latin/UNGEGN",
+        "ka" => "Georgian-Latin/BGN", "hy" => "Armenian-Latin/BGN", "ar" => "Arabic-Latin/BGN",
+        "fa" => "Persian-Latin/BGN", "he" => "Hebrew-Latin/BGN", "az" => "Azerbaijani-Latin/BGN",
+        "uz" => "Uzbek-Latin/BGN", "tk" => "Turkmen-Latin/BGN", "ko" => "Korean-Latin/BGN",
+    );
+
+    /**
+     * The two-letter code of a locale ('bg-bg', 'bg_BG' - 'bg'); the site's (Config::DEFAULT_LOCALE) when null,
+     * "en" for none
+     */
+    final static public function LocaleLanguage(?string $locale = null) : string
+    {
+        $locale ??= (string)Spark::Get(Config::DEFAULT_LOCALE);
+        $code = strtolower(substr(trim($locale), 0, 2));
+        return preg_match("/^[a-z]{2}$/", $code) ? $code : "en";
+    }
+
+    /**
+     * '$text' in Latin letters, lower case, by the rules of its language - the site's (Config::DEFAULT_LOCALE) when
+     * not given:
+     *  - bg: the Bulgarian streamlined system - 'щ' sht, 'ъ' a, 'ц' ts, 'ия' at the end of a word ia, 'България'
+     *    Bulgaria (the law's exception);
+     *  - ru, uk, mk, sr, el ... : their ICU transliterator (BGN/PCGN, Greek UNGEGN - Spark::TRANSLIT_ICU);
+     *  - then any other letters by ICU (Any-Latin; Latin-ASCII) - 'Café' cafe, Cyrillic on an English site too.
+     */
+    final static public function Transliterate(string $text, string $language = "") : string
     {
         $text = mb_strtolower($text, "UTF-8");
-        $id = (string)Spark::Get(Config::TRANSLITERATOR_ID);
-        if ($id === "" || $id === "bg") {
+        if ($language === "") $language = Spark::LocaleLanguage();
+        $id = "Any-Latin; Latin-ASCII";
+        if ($language === "bg") {
             $text = preg_replace("/(?<!\\p{L})българия(?!\\p{L})/u", "bulgaria", $text);
             $text = preg_replace("/ия(?!\\p{L})/u", "ia", $text);
             $text = strtr($text, Spark::TRANSLIT_BG);
-            $id = "Any-Latin; Latin-ASCII";
+        }
+        else if (isset(Spark::TRANSLIT_ICU[$language])) {
+            $id = Spark::TRANSLIT_ICU[$language] . "; " . $id;
         }
         $latin = transliterator_transliterate("$id; Lower();", $text);
         return ($latin === false) ? $text : $latin;
     }
 
     /**
-     * '$text' as a part of an address: lower case words joined by '-'. Config::SLUG_TRANSLITERATE (default true): in
-     * Latin letters (Spark::Transliterate) and digits only; false: the letters of any alphabet are kept ('/тениска-планина/').
-     * Only the look of an address - the pages find their item by its id and 301 a stale slug to the current one.
+     * '$text' as a part of an address: lower case Latin words and digits joined by '-', transliterated by the rules of
+     * '$language' (the site's when not given - Spark::Transliterate). Only the look of an address - the pages find
+     * their item by its id and 301 a stale slug to the current one.
      */
-    final static public function Slugify(string $text) : string
+    final static public function Slugify(string $text, string $language = "") : string
     {
-        if (Spark::Get(Config::SLUG_TRANSLITERATE) === false) {
-            $text = preg_replace("/[^\\p{L}\\p{N}\\s-]/u", "", mb_strtolower($text, "UTF-8"));
-        }
-        else {
-            $text = preg_replace("/[^a-z0-9\\s-]/", "", Spark::Transliterate($text));
-        }
-        return trim(preg_replace("/[\\s-]+/u", "-", trim($text)), "-");
+        $text = preg_replace("/[^a-z0-9\\s-]/", "", Spark::Transliterate($text, $language));
+        return trim(preg_replace("/[\\s-]+/", "-", trim($text)), "-");
     }
 
     /**

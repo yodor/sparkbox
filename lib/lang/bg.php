@@ -351,4 +351,10 @@ return array(
     'Description' => 'Описание',
     'No plugins are enabled.' => 'Няма включени плъгини.',
     'The plugins of the site - parts from outside sparkbox and sparkstore. A plugin is switched on in the site\'s config/include.php (Plugins::Enable), its public files are linked by the deploy tool.' => 'Плъгините на сайта - части извън sparkbox и sparkstore. Плъгин се включва в config/include.php на сайта (Plugins::Enable), публичните му файлове се свързват от инструмента за инсталиране.',
+    'Unknown mail' => 'Непознато писмо',
+    'The lines of the mails are saved' => 'Редовете на писмата са запазени',
+    'Lines of the mails' => 'Редове на писмата',
+    'Note at the end of this mail' => 'Бележка в края на това писмо',
+    'Footer of every mail' => 'Долен ред на всяко писмо',
+    'Plain text - shown as written, with its line breaks. The footer stands above the name and the address of the site.' => 'Обикновен текст - показва се както е написан, с новите редове. Долният ред стои над името и адреса на сайта.',
 );
