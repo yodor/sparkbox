@@ -6,6 +6,7 @@ include_once("components/MenuBar.php");
 include_once("beans/MenuItemsBean.php");
 include_once("utils/menu/MenuItemList.php");
 include_once("utils/menu/BeanMenuFactory.php");
+include_once("components/FooterMenu.php");
 include_once("utils/menu/IMenuAddresses.php");
 include_once("templates/TemplateContent.php");
 include_once("components/CookiesPanel.php");
@@ -171,7 +172,8 @@ class SparkSitePage extends SparkPage
     }
 
     /**
-     * The footer: '© <year> <site title>' (its text; the cookies link is appended to a Container) - null for none
+     * The footer: the footer menu when the site has one (Content > Menus > Footer menu), '© <year> <site title>'
+     * (its text, or div.copyright under a menu; the cookies link is appended to the Container) - null for none
      * @return Component|null
      */
     protected function createFooter() : ?Component
@@ -179,7 +181,18 @@ class SparkSitePage extends SparkPage
         $footer = new Container(false);
         $footer->setTagName("footer");
         $footer->setComponentClass("site_footer");
-        $footer->setText("© " . date("Y") . " " . Spark::Get(Config::SITE_TITLE));
+        $line = "© " . date("Y") . " " . Spark::Get(Config::SITE_TITLE);
+        //the footer menu (Content > Menus > Footer menu) above the line - without one the footer is the line itself
+        $menu = new FooterMenu();
+        if ($menu->isEmpty()) {
+            $footer->setText($line);
+            return $footer;
+        }
+        $footer->items()->append($menu);
+        $copyright = new Container(false);
+        $copyright->setComponentClass("copyright");
+        $copyright->setText($line);
+        $footer->items()->append($copyright);
         return $footer;
     }
 

@@ -330,6 +330,9 @@ The admin module (`SparkAdminPage`) is the same for every site. A layer, a featu
   (`MenuServiceLinks`, the Type of an item): a layer registers kinds with `MenuServiceLinks::Register()` (the store: a
   category with its sub categories, all the top categories, the sections, the brands). The link keeps the kind
   (`{category:5:sub}`), and the items are drawn when the menu is built.
+  Content > Menus > Footer menu is a second tree (`FooterMenuItemsBean`, `FooterMenu`): a top item with sub items is a
+  column of the footer (its heading - plain text for the link '#'), the others its plain links; the core and the store
+  frames show it, a store without one shows the pages marked for the footer.
 - **Settings > Mails.** A preview and a test send of every mail (`<layer>/mails/previews.php`, `MailPreviews`). The
   mails are templates in one frame (`MailView`: the logo, `MAIL_ACCENT_COLOR`). Lines set there, plain text: a note
   at the end of a mail and the footer of every mail (ConfigBean section `mails`, `MailView::Line()`).

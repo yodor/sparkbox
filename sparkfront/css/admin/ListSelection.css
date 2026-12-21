@@ -95,4 +95,37 @@
 .SelectionBar BUTTON.clear {
     margin-left: auto;
 }
+
+/* the choice of an action ('Add to section...'): a native dialog */
+dialog.ListSelectionChoice {
+    border: 1px solid #c9d3df;
+    border-radius: 0.5rem;
+    padding: 1.25rem;
+    min-width: 20rem;
+    max-width: calc(100vw - 2rem);
+    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 20%);
+}
+
+dialog.ListSelectionChoice::backdrop {
+    background: rgb(0 0 0 / 30%);
+}
+
+dialog.ListSelectionChoice label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+dialog.ListSelectionChoice select {
+    font: inherit;
+    padding: 0.3em;
+}
+
+dialog.ListSelectionChoice .buttons {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    margin-top: 1rem;
+}
+
 }

@@ -35,6 +35,11 @@ const show = function(index, focus) {
         if (panels[i]) panels[i].hidden = !on;
     });
     if (focus) tabs[index].focus();
+    //in view in a strip that scrolls sideways (a phone) - only the strip moves
+    const tab = tabs[index];
+    if (tab.offsetLeft < bar.scrollLeft || tab.offsetLeft + tab.offsetWidth > bar.scrollLeft + bar.clientWidth) {
+        bar.scrollLeft = tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2;
+    }
     try { sessionStorage.setItem(key, tabs[index].dataset.tab); } catch (e) {}
     try { history.replaceState(history.state, "", "#" + tabs[index].dataset.tab); } catch (e) {}
 };

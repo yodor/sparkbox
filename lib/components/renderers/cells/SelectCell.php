@@ -59,15 +59,21 @@ class SelectCell extends TableCell
     {
         $actions = array();
         foreach ($bulk->getActions() as $action) {
-            $actions[] = array("name" => $action->getName(), "label" => $action->getLabel(),
-                               "confirm" => $action->getConfirm(), "keep" => $action->keepsSelection());
+            $item = array("name" => $action->getName(), "label" => $action->getLabel(),
+                          "confirm" => $action->getConfirm(), "keep" => $action->keepsSelection());
+            if (count($action->getChoices()) > 0) {
+                //a list keeps its order in JSON: pairs, not an object of numeric keys
+                $item["choices"] = array_map(fn($value, $label) => array((string)$value, $label), array_keys($action->getChoices()), $action->getChoices());
+                $item["prompt"] = $action->getChoicePrompt();
+            }
+            $actions[] = $item;
         }
         $settings = array(
             "responder" => $bulk->getName(),
             "actions" => $actions,
             "texts" => array("selected" => tr("Selected: %s"), "all" => tr("Select all %s"),
                              "allSelected" => tr("All %s are selected"), "clear" => tr("Clear"),
-                             "confirm" => tr("Confirm")),
+                             "confirm" => tr("Confirm"), "ok" => tr("OK"), "cancel" => tr("Cancel")),
         );
         //JSON in a script element - '<' escaped, it can not end the element
         return "<script type='application/json' class='ListSelectionSettings'>" . Spark::ScriptValue($settings) . "</script>";

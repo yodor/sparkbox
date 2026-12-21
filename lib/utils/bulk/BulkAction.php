@@ -7,6 +7,8 @@ include_once("utils/language.php");
  * against the list's own query (BulkActionResponder) - an id outside the list never reaches it.
  * A subclass gives the name (the request parameter), the label and the question asked first; process() does the
  * work and returns the message shown after, or answers the request itself (a download) and exits.
+ * An action may ask for one of a list first (setChoices - 'Add to section...': the sections): the selection bar shows
+ * a dialog with the list, the chosen value is checked against it and given to process() as $this->choice.
  */
 abstract class BulkAction
 {
@@ -19,6 +21,11 @@ abstract class BulkAction
     protected bool $wholeList = false;
     //where to go after the action (set by process()) - "" back to the list
     protected string $successURL = "";
+    //value => label - one is chosen before the action runs; the question of the dialog
+    protected array $choices = array();
+    protected string $choicePrompt = "";
+    //the chosen value (a key of $choices), set by the responder before process()
+    protected string $choice = "";
 
     public function __construct(string $name, string $label, string $confirm = "")
     {
@@ -76,6 +83,41 @@ abstract class BulkAction
     public function getSuccessURL() : string
     {
         return $this->successURL;
+    }
+
+    /**
+     * The action asks for one of '$choices' (value => label) first - '$prompt' the question of the dialog
+     */
+    public function setChoices(array $choices, string $prompt) : void
+    {
+        $this->choices = array();
+        foreach ($choices as $value => $label) $this->choices[(string)$value] = (string)$label;
+        $this->choicePrompt = $prompt;
+    }
+
+    public function getChoices() : array
+    {
+        return $this->choices;
+    }
+
+    public function getChoicePrompt() : string
+    {
+        return $this->choicePrompt;
+    }
+
+    /**
+     * Set by the responder: '$choice' must be one of the choices
+     * @throws Exception
+     */
+    public function setChoice(string $choice) : void
+    {
+        if (!array_key_exists($choice, $this->choices)) throw new Exception(tr("Choose one of the list"));
+        $this->choice = $choice;
+    }
+
+    public function getChoice() : string
+    {
+        return $this->choice;
     }
 
     abstract public function process(array $ids, DBTableBean $bean) : string;

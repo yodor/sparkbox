@@ -357,4 +357,8 @@ return array(
     'Note at the end of this mail' => 'Бележка в края на това писмо',
     'Footer of every mail' => 'Долен ред на всяко писмо',
     'Plain text - shown as written, with its line breaks. The footer stands above the name and the address of the site.' => 'Обикновен текст - показва се както е написан, с новите редове. Долният ред стои над името и адреса на сайта.',
+    'Choose one of the list' => 'Изберете от списъка',
+    'Footer menu' => 'Меню във футъра',
+    'Footer Menu' => 'Меню във футъра',
+    'Footer Menu Item' => 'Елемент от менюто във футъра',
 );

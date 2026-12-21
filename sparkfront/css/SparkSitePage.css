@@ -61,6 +61,39 @@
     opacity: 0.8;
 }
 
+/* the footer menu (Content > Menus > Footer menu): columns above the line */
+.site_footer .FooterMenu {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem 3rem;
+    padding-bottom: 1rem;
+    margin-bottom: 0.75rem;
+    border-bottom: 1px solid currentColor;
+}
+
+.site_footer .FooterMenu .column {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+}
+
+.site_footer .FooterMenu .heading {
+    font-weight: bold;
+}
+
+.site_footer .FooterMenu .item {
+    color: inherit;
+    text-decoration: none;
+}
+
+.site_footer .FooterMenu .item:hover {
+    text-decoration: underline;
+}
+
+.site_footer .copyright {
+    display: inline;
+}
+
 /* the cookie settings (the consent panel again) - when the site tracks */
 .site_footer .cookies {
     margin-left: 1em;

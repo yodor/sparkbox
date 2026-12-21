@@ -77,6 +77,8 @@ class BulkActionResponder extends RequestResponder
         $name = $this->url->contains("bulk") ? (string)$this->url->get("bulk")->value() : "";
         if (!isset($this->actions[$name])) throw new Exception(tr("Unknown action"));
         $this->action = $this->actions[$name];
+        //an action with choices: the chosen one, from its list
+        if (count($this->action->getChoices()) > 0) $this->action->setChoice((string)($_POST["choice"] ?? ""));
 
         $this->all = ($_POST["all"] ?? "") === "1";
         if (!$this->all) {

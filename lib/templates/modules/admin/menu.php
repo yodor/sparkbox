@@ -15,7 +15,10 @@ $content->append(new MenuItem("News", "news"));
 $faq = new MenuItem("FAQ", "faq");
 $faq->append(new MenuItem("Sections", "sections"));
 $content->append($faq);
-$content->append(new MenuItem("Menus", "menus"));
+$menus = new MenuItem("Menus", "menus");
+//the main menu (the page) and the footer menu
+$menus->append(new MenuItem("Footer menu", "footer"));
+$content->append($menus);
 
 $settings = new MenuItem("Settings", "settings");
 $menu->append($settings);

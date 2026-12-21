@@ -165,16 +165,30 @@ class ListSelection {
         this.allButton.textContent = this.text("all", this.total);
     }
 
-    run(action) {
-        const count = this.count();
+    /**
+     * Runs '$action' for the selection ('wholeList' - for the whole list): first its choice (a dialog with its list),
+     * then its question, then the POST
+     */
+    run(action, wholeList = false) {
+        const count = wholeList ? this.total : this.count();
         if (count < 1) return;
+        //the whole list from a menu (an export) goes without the question, as before
+        const confirm = wholeList ? (a, c, done) => done() : (a, c, done) => this.confirm(a, c, done);
+        if (Array.isArray(action.choices) && action.choices.length > 0) {
+            this.choose(action, (choice) => confirm(action, count, () => this.submit(action, wholeList, choice)));
+            return;
+        }
+        confirm(action, count, () => this.submit(action, wholeList));
+    }
+
+    confirm(action, count, done) {
         if (!action.confirm) {
-            this.submit(action);
+            done();
             return;
         }
         const text = action.confirm.replace("%s", count);
         if (typeof ConfirmMessageDialog !== "function") {
-            if (window.confirm(text)) this.submit(action);
+            if (window.confirm(text)) done();
             return;
         }
         const dialog = new ConfirmMessageDialog();
@@ -182,9 +196,46 @@ class ListSelection {
         dialog.setText(text);
         dialog.buttonAction = (answer) => {
             dialog.remove();
-            if (answer === "confirm") this.submit(action);
+            if (answer === "confirm") done();
         };
         dialog.show();
+    }
+
+    /**
+     * A native dialog with the action's list: OK gives the chosen value to 'done', Cancel / Esc nothing
+     */
+    choose(action, done) {
+        const dialog = document.createElement("dialog");
+        dialog.className = "ListSelectionChoice";
+        const form = document.createElement("form");
+        form.method = "dialog";
+        const label = document.createElement("label");
+        label.textContent = action.prompt || action.label;
+        const select = document.createElement("select");
+        action.choices.forEach(([value, text]) => select.append(new Option(text, value)));
+        label.append(select);
+        const buttons = document.createElement("div");
+        buttons.className = "buttons";
+        const ok = document.createElement("button");
+        ok.value = "ok";
+        ok.className = "ColorButton";
+        ok.textContent = this.settings.texts.ok || "OK";
+        const cancel = document.createElement("button");
+        cancel.value = "cancel";
+        cancel.className = "ColorButton";
+        cancel.textContent = this.settings.texts.cancel || "Cancel";
+        buttons.append(ok, cancel);
+        form.append(label, buttons);
+        dialog.append(form);
+        dialog.addEventListener("close", () => {
+            const value = select.value;
+            const answer = dialog.returnValue;
+            dialog.remove();
+            if (answer === "ok") done(value);
+        });
+        document.body.append(dialog);
+        dialog.showModal();
+        select.focus();
     }
 
     /**
@@ -195,10 +246,10 @@ class ListSelection {
     runFor(name) {
         const action = this.settings.actions.find((item) => item.name === name);
         if (!action) return;
-        if (this.count() > 0) this.run(action); else this.submit(action, true);
+        this.run(action, this.count() < 1);
     }
 
-    submit(action, wholeList = false) {
+    submit(action, wholeList = false, choice = null) {
         const url = new URL(location.href);
         url.searchParams.set("responder", this.settings.responder);
         url.searchParams.set("bulk", action.name);
@@ -215,6 +266,7 @@ class ListSelection {
             form.append(input);
         };
         if (wholeList || this.all) field("all", "1"); else field("ids", [...this.ids].join(","));
+        if (choice !== null) field("choice", choice);
         document.body.append(form);
 
         //done with the selection - a download keeps it (the page stays)

@@ -167,13 +167,37 @@
 
 }
 
-/* the groups as tabs (FormRenderer::setGroupTabs, FormTabsScript) */
+/* the groups as tabs (FormRenderer::setGroupTabs, FormTabsScript): the strip and the open panel are one card - the
+   chosen tab opens into the panel (no gap, one border), the other tabs sit on the strip's tint */
+.FormRenderer[tabs] {
+    --form-tabs-border: #d5d3cd;
+    --form-tabs-strip: #f4f3f0;
+    --form-tabs-radius: 0.5rem;
+    row-gap: 0;
+}
+
+.FormRenderer[tabs] > .SubmitLine {
+    margin-top: 1em;
+}
+
 .FormRenderer .FormTabs {
     display: flex;
-    flex-wrap: wrap;
-    gap: 0.25em;
-    border-bottom: 1px solid #d5d3cd;
+    /* one row - more tabs than room scroll sideways (a phone), the chosen one stays joined to the panel */
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    /* the form's width, not the tabs' (a wrapping flex line would grow to the widest item) */
+    width: 100%;
+    box-sizing: border-box;
+    gap: 0.125rem;
     align-self: stretch;
+    padding: 0.375rem 0.375rem 0 0.375rem;
+    border: 1px solid var(--form-tabs-border, #d5d3cd);
+    border-bottom: none;
+    border-radius: var(--form-tabs-radius, 0.5rem) var(--form-tabs-radius, 0.5rem) 0 0;
+    background: var(--form-tabs-strip, #f4f3f0);
+    /* the line under the strip - the chosen tab covers it */
+    box-shadow: inset 0 -1px 0 var(--form-tabs-border, #d5d3cd);
 }
 
 .FormRenderer .FormTabs[hidden] {
@@ -182,34 +206,46 @@
 
 .FormRenderer .FormTabs [role=tab] {
     font: inherit;
-    padding: 0.55em 1em;
-    margin-bottom: -1px;
+    padding: 0.55em 1.1em;
     border: 1px solid transparent;
-    border-radius: 6px 6px 0 0;
+    border-bottom: none;
+    border-radius: 0.375rem 0.375rem 0 0;
     background: none;
     color: #4a4f55;
     cursor: pointer;
+    position: relative;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .FormRenderer .FormTabs [role=tab]:hover {
-    background: #f2f1ee;
+    background: rgb(255 255 255 / 60%);
+    color: inherit;
 }
 
 .FormRenderer .FormTabs [role=tab][aria-selected=true] {
-    border-color: #d5d3cd;
-    border-bottom-color: var(--theme-background, #ffffff);
+    border-color: var(--form-tabs-border, #d5d3cd);
     background: var(--theme-background, #ffffff);
     color: inherit;
     font-weight: bold;
+    /* over the strip's line: the tab and the panel join */
+    z-index: 1;
 }
 
 .FormRenderer .FormTabs [role=tab]:focus-visible {
     outline: 2px solid currentColor;
-    outline-offset: -3px;
+    outline-offset: -4px;
 }
 
 .FormRenderer[tabs] .InputGroupRenderer[role=tabpanel] {
+    margin: 0;
+    width: 100%;
+    box-sizing: border-box;
+    padding: 1em 1.25em 1.25em 1.25em;
+    border: 1px solid var(--form-tabs-border, #d5d3cd);
     border-top: none;
+    border-radius: 0 0 var(--form-tabs-radius, 0.5rem) var(--form-tabs-radius, 0.5rem);
+    background: var(--theme-background, #ffffff);
 }
 
 .FormRenderer[tabs] .InputGroupRenderer[role=tabpanel] > legend {
