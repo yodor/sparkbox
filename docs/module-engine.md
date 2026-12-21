@@ -20,7 +20,7 @@ for writing a module, a content, or a site on top of the core and the store laye
 - [CSS: layers, tokens, one stylesheet per part](#css-layers-tokens-one-stylesheet-per-part)
 - [Adding a module to a site](#adding-a-module-to-a-site)
 - [Features](#features)
-- [Planned](#planned)
+- [Plugins](#plugins)
 
 
 Layers and the search
@@ -546,9 +546,35 @@ module, or `null` when the site has no such module. The admin menu of a feature 
 others with `MenuItemList::insertAfter("store", $item)`.
 
 
-Planned
+Plugins
 -------
 
-- **Plugins**: a feature from outside the layers (`plugins/<name>`) that brings its own code - the credit buttons,
-  Stripe. Registered and enabled like a built-in feature; its public files linked into the site root by the
-  deploy tool. A site's own module is not a plugin.
+A plugin is a feature from outside the layers: a folder of the sparkplugins checkout (`Config::PLUGINS_PATH`,
+default `sparkplugins` next to sparkbox) that brings its own code - the credit buttons of the product page
+(`unicredit`, `tbi`). The site names them in its manifest (`"plugins" => array("unicredit", "tbi")`); the deploy tool
+writes their lines of `config/include.php`, after the layers and features:
+
+```php
+include_once("features/Plugins.php");
+Plugins::Enable("unicredit", "tbi");
+```
+
+and links each plugin's `public/` folder into the site as `plugins/<id>` (`Plugins::URL("<id>")` - its CSS, JS,
+images). `--plugins-path=` gives another folder (then a `Spark::Set(Config::PLUGINS_PATH, ...)` line is written too).
+
+**What enabling does.** `Plugins::Enable()` adds the plugins folder to the include path (a plugin's classes are
+included by its folder - `include_once("tbi/TBIFusionButton.php")`) and registers and enables each one as a feature:
+its module and admin files, `templates/init.php`, mails and language packs are found like those of a feature.
+
+**Registering.** A plugin extends a part of a layer through that part's registry, from its `templates/init.php` - a
+product page button: `ProductButtons::Register("tbi", TBIFusionButton::class, 110)` (sparkstore).
+
+**Settings.** `feature.php` names a version, a description and a settings form (`settings: "TBIConfigForm"`, in the
+plugin's `forms/`). Settings > Plugins lists the enabled plugins; Settings opens the form in a ConfigEditor on the
+ConfigBean section `plugin_<id>` - the plugin reads it with `Plugins::Config("<id>")`.
+
+**Its tables.** A bean's table is created on its first use; columns the create string has and the table lacks are
+added (`DBTableBean::addMissingColumns()` - only added, never changed or dropped), so a plugin or a layer can grow a
+table without an upgrade script.
+
+The sparkplugins README tells how to write one. A site's own module is not a plugin.

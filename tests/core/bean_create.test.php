@@ -59,3 +59,38 @@ test("a table referencing a table that does not exist yet is created; the foreig
     $pdo->exec("DROP TABLE test_fk_child");
     $pdo->exec("DROP TABLE test_fk_parent");
 });
+
+class TestGrowBean extends DBTableBean
+{
+    protected string $createString = "CREATE TABLE `test_grow` (
+  `gID` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL DEFAULT '',
+  `working_hours` text DEFAULT NULL,
+  `footer` tinyint(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`gID`),
+  KEY `footer` (`footer`)
+) ENGINE=InnoDB";
+
+    public function __construct()
+    {
+        parent::__construct("test_grow");
+    }
+}
+
+test("the columns a later create string brings are added to an existing table - only added, its rows kept", function () {
+    $pdo = TestPDO();
+    $pdo->exec("DROP TABLE IF EXISTS test_grow");
+    $pdo->exec("CREATE TABLE test_grow (gID int(11) unsigned NOT NULL AUTO_INCREMENT, name varchar(255) NOT NULL DEFAULT '', legacy int DEFAULT 7, PRIMARY KEY (gID)) ENGINE=InnoDB");
+    $pdo->exec("INSERT INTO test_grow (name) VALUES ('a')");
+
+    assertSame(array("gID", "name", "working_hours", "footer"), array_keys(DBTableBean::CreateColumns((new ReflectionClass(TestGrowBean::class))->getDefaultProperties()["createString"])));
+
+    $bean = new TestGrowBean();
+    assertTrue($bean->haveColumn("working_hours") && $bean->haveColumn("footer"), "the new columns");
+    assertTrue($bean->haveColumn("legacy"), "a column of the table only stays");
+    $row = $pdo->query("SELECT name, footer, working_hours, legacy FROM test_grow")->fetch(PDO::FETCH_ASSOC);
+    assertSame(array("name" => "a", "footer" => 0, "working_hours" => null, "legacy" => 7), array_map(fn($v) => is_numeric($v) ? (int)$v : $v, $row));
+    $id = $bean->insert(array("name" => "b", "working_hours" => "9-18", "footer" => 1));
+    assertSame("9-18", $bean->getValue($id, "working_hours"));
+    $pdo->exec("DROP TABLE test_grow");
+});

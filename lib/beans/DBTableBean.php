@@ -90,6 +90,9 @@ abstract class DBTableBean implements IDBDriverAccess, ISerializable, IUnseriali
             static::CreateTable($this->createString);
             DBTableBean::ForgetColumnTypes($this->table);
         }
+        else if ($this->addMissingColumns()) {
+            DBTableBean::ForgetColumnTypes($this->table);
+        }
 
         $this->initColumnTypes();
 
@@ -199,6 +202,55 @@ abstract class DBTableBean implements IDBDriverAccess, ISerializable, IUnseriali
     {
         unset(DBTableBean::$columnTypesCache[DBTableBean::ColumnTypesKey($tableName)]);
     }
+
+    /**
+     * The columns of the create string: name => its definition ("`working_hours` text DEFAULT NULL") - the lines of
+     * a CREATE TABLE that start with a quoted name (not the keys and constraints)
+     * @return array<string, string>
+     */
+    public static function CreateColumns(string $createText) : array
+    {
+        if (!preg_match('/^\s*CREATE\s+TABLE\b[^(]*\((.*)\)[^)]*$/is', trim($createText), $m)) return array();
+        $result = array();
+        foreach (preg_split('/\R/', $m[1]) as $line) {
+            if (!preg_match('/^\s*`([A-Za-z0-9_]+)`\s+(.+?)\s*,?\s*$/', $line, $c)) continue;
+            $result[$c[1]] = "`" . $c[1] . "` " . $c[2];
+        }
+        return $result;
+    }
+
+    /**
+     * The columns of the create string the table does not have are added (ALTER TABLE ... ADD COLUMN) - a column a
+     * later version of the bean brings reaches an existing database by itself, as a missing table does. Only adds:
+     * a column the table has and the create string not is left alone. Checked once per table and request.
+     * @return bool a column was added
+     * @throws Exception
+     */
+    protected function addMissingColumns() : bool
+    {
+        if (strlen($this->createString) < 1) return false;
+        //a create string of this very table (not a template of another name)
+        if (!preg_match('/^\s*CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?/i', $this->createString, $m) || $m[1] !== $this->table) return false;
+        $key = DBTableBean::ColumnTypesKey($this->table);
+        if (isset(DBTableBean::$columnsChecked[$key])) return false;
+        DBTableBean::$columnsChecked[$key] = true;
+
+        $existing = DBTableBean::ColumnTypes($this->table);
+        $added = false;
+        foreach (DBTableBean::CreateColumns($this->createString) as $name => $definition) {
+            if (isset($existing[$name])) continue;
+            $this->db->query(new RawSQLSelect("ALTER TABLE `$this->table` ADD COLUMN $definition"))->free();
+            Debug::ErrorLog("DBTableBean: added the column '$name' to '$this->table'");
+            $added = true;
+        }
+        return $added;
+    }
+
+    /**
+     * The tables whose columns were checked in this request (addMissingColumns)
+     * @var array<string, bool>
+     */
+    protected static array $columnsChecked = array();
 
     /**
      * @param string $createText

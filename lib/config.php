@@ -17,6 +17,11 @@ enum Config
      * Backend absolute path to sparkbox deployment
      */
     const string SPARKBOX_PATH = "SPARKBOX_PATH";
+
+    /**
+     * The folder of the plugins (Plugins) - a checkout of sparkplugins; default 'sparkplugins' next to sparkbox
+     */
+    const string PLUGINS_PATH = "PLUGINS_PATH";
     /**
      * App root/deployment location URL - without ending slash relative to DOCUMENT_ROOT
      * Static(string)

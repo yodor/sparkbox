@@ -59,6 +59,17 @@ class SiteDeployment
 
     //the paths as the web server sees them (default: this checkout, the folder)
     public string $sparkboxPath = "";
+
+    /**
+     * The plugins of the site (the manifest) - linked as plugins/<id>, enabled in config/include.php
+     * @var array<string>
+     */
+    protected array $plugins = array();
+
+    /**
+     * The sparkplugins checkout - --plugins-path=, default next to sparkbox
+     */
+    protected string $pluginsPath = "";
     public string $appPath = "";
 
     //update: a dry run unless write; remove the module links; also a site whose root is not the main module
@@ -123,7 +134,8 @@ class SiteDeployment
             . "  php $tool --check --folder=<site root>\n"
             . "      where the files of the site and its " . SiteManifest::FILE . " disagree - nothing is changed\n"
             . "  php $tool --adopt --folder=<site root> [--write] [--force]\n"
-            . "      the manifest of an existing site (" . SiteManifest::FILE . ") from its files - shown, written with --write\n";
+            . "      the manifest of an existing site (" . SiteManifest::FILE . ") from its files - shown, written with --write\n"
+            . "  --plugins-path=<path>: the sparkplugins checkout (the manifest's plugins) - default next to sparkbox\n";
     }
 
     /**
@@ -213,6 +225,7 @@ class SiteDeployment
             case "locale": $this->locale = (string)$value; $this->localeGiven = true; $this->described[] = $name; break;
             case "timezone": $this->timezone = (string)$value; $this->described[] = $name; break;
             case "sparkbox": $this->sparkboxPath = rtrim((string)$value, "/"); break;
+            case "plugins-path": $this->pluginsPath = rtrim((string)$value, "/"); break;
             case "app": $this->appPath = rtrim((string)$value, "/"); break;
             case "update": $this->update = true; break;
             case "write": $this->write = true; break;
@@ -517,7 +530,12 @@ class SiteDeployment
      */
     protected function frontLinks() : array
     {
-        return array("sparkfront" => $this->sparkboxPath . "/sparkfront");
+        $links = array("sparkfront" => $this->sparkboxPath . "/sparkfront");
+        //the public files of the plugins: plugins/<id> -> <sparkplugins>/<id>/public
+        foreach ($this->plugins as $id) {
+            if (is_dir($this->pluginsFolder() . "/$id/public")) $links["plugins/$id"] = $this->pluginsFolder() . "/$id/public";
+        }
+        return $links;
     }
 
     /**
@@ -699,6 +717,9 @@ class SiteDeployment
         $unknown = $manifest->unknownSettings();
         if (count($unknown) > 0) throw new Exception("unknown settings in the manifest: " . implode(", ", $unknown));
         if ($manifest->face === "core" && count($manifest->features) > 0) throw new Exception("features: the store face (config/include.php)");
+        foreach ($manifest->plugins as $id) {
+            if (!is_file($this->pluginsFolder() . "/$id/feature.php")) throw new Exception("plugin '$id': no $id/feature.php in " . $this->pluginsFolder() . " (--plugins-path=)");
+        }
     }
 
     /**
@@ -819,6 +840,36 @@ class SiteDeployment
         $this->locale = $manifest->locale;
         $this->languageCode = $manifest->language();
         $this->manifestRoutes = $manifest->routes;
+        $this->plugins = $manifest->plugins;
+    }
+
+    /**
+     * The folder of the plugins on this server
+     */
+    protected function pluginsFolder() : string
+    {
+        return ($this->pluginsPath !== "") ? $this->pluginsPath : dirname($this->sparkboxPath) . "/sparkplugins";
+    }
+
+    /**
+     * The block of config/include.php the plugins of the manifest take (none: no line)
+     * @return array<string>
+     */
+    protected function pluginLines(SiteManifest $manifest) : array
+    {
+        if (count($manifest->plugins) < 1) return array();
+        $lines = array("include_once(\"features/Plugins.php\");", "Plugins::Enable(\"" . implode("\", \"", $manifest->plugins) . "\");");
+        if ($this->pluginsPath !== "") array_unshift($lines, "Spark::Set(Config::PLUGINS_PATH, \"" . $this->pluginsPath . "\");");
+        return $lines;
+    }
+
+    /**
+     * A line of the plugins block of config/include.php
+     */
+    protected static function IsPluginLine(string $line) : bool
+    {
+        return str_starts_with($line, "Plugins::Enable(") || str_starts_with($line, "include_once(\"features/Plugins.php\")")
+            || str_starts_with($line, "Spark::Set(Config::PLUGINS_PATH");
     }
 
     /**
@@ -831,10 +882,14 @@ class SiteDeployment
         $routes = array();
         foreach ($manifest->routes as $route) $routes[] = "Module::AddRoute(\"$route\");";
         if (count($routes) < 1) $routes[] = "//only the main module (the admin and the other modules need the database)";
-        return array(
+        $files = array(
             "config/settings.php" => array(SiteManifest::SettingLines("Config", $settings), fn(string $line) => SiteManifest::IsSettingLine($line, "Config")),
             "config/routes.php" => array($routes, fn(string $line) => str_starts_with($line, "Module::AddRoute(")),
         );
+        //the plugins (a core site: config/include.php only when it has some)
+        $plugins = $this->pluginLines($manifest);
+        if (count($plugins) > 0) $files["config/include.php"] = array($plugins, fn(string $line) => static::IsPluginLine($line));
+        return $files;
     }
 
     /**
@@ -997,6 +1052,7 @@ class SiteDeployment
         $this->takeSettings($manifest, $settings, $notes);
 
         $manifest->features = SiteManifest::ReadCallArguments("$root/config/include.php", "Features::Enable");
+        $manifest->plugins = SiteManifest::ReadCallArguments("$root/config/include.php", "Plugins::Enable");
         $manifest->routes = SiteManifest::ReadCallArguments("$root/config/routes.php", "Module::AddRoute");
 
         //the canonical host: the sitemap line of robots.txt
@@ -1584,6 +1640,8 @@ class SiteDeployment
             return;
         }
         $this->changes++;
+        //a link in a folder of its own (plugins/<id>)
+        if (!is_dir(dirname($link))) @mkdir(dirname($link), 0755, true);
         if (function_exists("symlink") && @symlink($target, $link)) {
             $this->say("  $name -> $target");
             return;
@@ -1630,6 +1688,7 @@ class SiteDeployment
         }
 
         $manifest = $this->siteManifest($root);
+        if (!is_null($manifest)) $this->plugins = $manifest->plugins;
         $this->updateManifestBlocks($manifest);
         $this->updateHtaccess();
         $this->updateIndex($index);

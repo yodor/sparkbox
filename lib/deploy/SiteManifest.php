@@ -13,6 +13,7 @@
  *       "host"     => "bookshopbg.com",             //the canonical host (robots.txt, sitemap)
  *       "locale"   => "bg-bg",
  *       "features" => array("shop", "fast_order"),  //Features::Enable() - config/include.php
+ *       "plugins"  => array("unicredit"),          //Plugins::Enable() - config/include.php (sparkplugins)
  *       "catalog"  => array("disabled" => array("brands", "variants")),   //a store face: CatalogParts::Disable()
  *       "routes"   => array("news", "faq"),         //Module::AddRoute() - config/routes.php
  *       "settings" => array("DEFAULT_SERVICE_EMAIL" => "info@bookshopbg.com", "StoreConfig::ORDER_EMAIL" => "..."),
@@ -39,6 +40,12 @@ class SiteManifest
     public string $locale = "en-us";
     /** @var array<string> */
     public array $features = array();
+
+    /**
+     * The plugins of the site (Plugins::Enable - config/include.php), folders of the sparkplugins checkout
+     * @var array<string>
+     */
+    public array $plugins = array();
     /** @var array<string, mixed> */
     public array $catalog = array();
     /** @var array<string> */
@@ -84,7 +91,7 @@ class SiteManifest
     {
         $version = (int)($data["version"] ?? 0);
         if ($version !== SiteManifest::VERSION) throw new Exception("manifest version $version - this tool reads version " . SiteManifest::VERSION);
-        $known = array("version", "face", "title", "host", "locale", "features", "catalog", "routes", "settings", "seed");
+        $known = array("version", "face", "title", "host", "locale", "features", "plugins", "catalog", "routes", "settings", "seed");
         $unknown = array_diff(array_keys($data), $known);
         if (count($unknown) > 0) throw new Exception("unknown manifest entries: " . implode(", ", $unknown));
 
@@ -94,7 +101,7 @@ class SiteManifest
             if (!is_string($data[$name])) throw new Exception("manifest '$name': a string");
             $manifest->$name = $data[$name];
         }
-        foreach (array("features", "catalog", "routes", "settings", "seed") as $name) {
+        foreach (array("features", "plugins", "catalog", "routes", "settings", "seed") as $name) {
             if (!isset($data[$name])) continue;
             if (!is_array($data[$name])) throw new Exception("manifest '$name': an array");
             $manifest->$name = $data[$name];
@@ -112,7 +119,7 @@ class SiteManifest
         if (trim($this->title) === "") throw new Exception("manifest 'title' is empty");
         if (!preg_match("/^[a-z]{2}-[a-z]{2}$/", $this->locale)) throw new Exception("manifest 'locale': like 'bg-bg' - '$this->locale'");
         if ($this->host !== "" && !preg_match("/^[a-z0-9.-]+$/i", $this->host)) throw new Exception("manifest 'host': a host name - '$this->host'");
-        foreach (array_merge($this->features, $this->routes) as $name) {
+        foreach (array_merge($this->features, $this->plugins, $this->routes) as $name) {
             if (!is_string($name) || !preg_match("/^[a-z][a-z0-9_]*$/", $name)) throw new Exception("manifest: '$name' is not a feature / module name");
         }
         foreach ($this->settings as $name => $value) {
@@ -222,6 +229,7 @@ class SiteManifest
     {
         $data = array("version" => SiteManifest::VERSION, "face" => $this->face, "title" => $this->title, "host" => $this->host,
                       "locale" => $this->locale, "features" => $this->features);
+        if ($this->plugins) $data["plugins"] = $this->plugins;
         if ($this->catalog) $data["catalog"] = $this->catalog;
         $data["routes"] = $this->routes;
         $data["settings"] = $this->settings;
@@ -434,7 +442,7 @@ class SiteManifest
         $show = fn(mixed $value) : string => is_null($value) ? "(none)" : SiteManifest::Export($value, 0);
         $mine = $this->toArray();
         $theirs = $files->toArray();
-        foreach (array("face", "title", "host", "locale", "features", "catalog", "routes") as $name) {
+        foreach (array("face", "title", "host", "locale", "features", "plugins", "catalog", "routes") as $name) {
             $a = $mine[$name] ?? null;
             $b = $theirs[$name] ?? null;
             if ($a != $b) $result[] = "$name: the files " . $show($b) . ", the manifest " . $show($a);

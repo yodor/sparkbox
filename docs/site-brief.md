@@ -50,6 +50,7 @@ A store only:
 |---|---|---|
 | Can visitors order online (a cart, a checkout, accounts)? | `features`: `shop` | Without it the store is a catalog: a phone and an enquiry button. |
 | An order with one form (name, phone) from the product page? | `features`: `fast_order` | Next to the cart or alone. |
+| Buying on credit or on installments from the product page (UniCredit, tbi bank)? | `plugins`: `unicredit`, `tbi` | The bank's account goes in Settings > Plugins after the deploy, not in the manifest. |
 | Do the products have brands? | `catalog.disabled`: `brands` when not | A brand filter, a brand page. |
 | Are the products grouped in sections (Promotions, New, Top...) besides the categories? | `catalog.disabled`: `sections` when not | The home page shows a tape of each section. |
 | Do products have properties to filter by (size, material, author)? | `catalog.disabled`: `classes` when not | A class of products with its attributes. |
@@ -116,8 +117,8 @@ In the manifest: `seed.menu`.
 | (a store) Where the orders and enquiries go | `settings.StoreConfig::ORDER_EMAIL` |
 | The colour of the mails (buttons, links) | `settings.MAIL_ACCENT_COLOR` - `#8a3b12` |
 | (a store) The phone and the e-mail for orders | `seed.config.store_config`: `phone_orders`, `email_orders` |
-| (a store) The contacts shown in the footer | `seed.config.store_config`: `phone_text`, `email_text`, `address_text`, `working_hours_text` |
-| (a store) Facebook, Instagram, YouTube, Google Maps | `seed.config.store_config`: `facebook_url`, `instagram_url`, `youtube_url`, `maps_url` |
+| (a store) The addresses: the contacts page and the page footer | `seed.addresses`: a list of `city`, `address`, `phone`, `email`, `working_hours`, `map_url` (the Google Maps embed address), `footer` (true - shown in the page footer) |
+| (a store) Facebook, Instagram, YouTube | `seed.config.store_config`: `facebook_url`, `instagram_url`, `youtube_url` |
 
 The mailboxes themselves are made on the server (the hPanel), with their passwords - not in the brief.
 

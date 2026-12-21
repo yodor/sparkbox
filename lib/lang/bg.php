@@ -345,4 +345,10 @@ return array(
     'The element is already the first' => 'Елементът вече е първи',
     'The element is already the last' => 'Елементът вече е последен',
     'Date Upload' => 'Дата на качване',
+    'Plugins' => 'Плъгини',
+    'Plugin' => 'Плъгин',
+    'Version' => 'Версия',
+    'Description' => 'Описание',
+    'No plugins are enabled.' => 'Няма включени плъгини.',
+    'The plugins of the site - parts from outside sparkbox and sparkstore. A plugin is switched on in the site\'s config/include.php (Plugins::Enable), its public files are linked by the deploy tool.' => 'Плъгините на сайта - части извън sparkbox и sparkstore. Плъгин се включва в config/include.php на сайта (Plugins::Enable), публичните му файлове се свързват от инструмента за инсталиране.',
 );

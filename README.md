@@ -63,8 +63,8 @@ from `--smtp=<host>[:<port>]` (Hostinger's by default) and the mailbox password 
 file, mails go with `mail()` and are logged.
 
 **The manifest** - every site keeps its description in `config/manifest.php` (in its repo; no secrets, no code):
-its face (`core`, `store`), title, host (the sitemap line of `robots.txt`), locale, features, the catalog parts it
-switches off, routes and settings (the `Spark::Set` lines of `config/settings.php` / `config/store.php` by the name
+its face (`core`, `store`), title, host (the sitemap line of `robots.txt`), locale, features, plugins (sparkplugins),
+the catalog parts it switches off, routes and settings (the `Spark::Set` lines of `config/settings.php` / `config/store.php` by the name
 of the constant). A new site is written from it - `--manifest=<file>` instead of `--title` and the other options of
 the site, else one is made from the options - and keeps it. The lines it describes stand in a marked block of their
 file (`//manifest: begin` ... `//manifest: end`); the other lines of a file are the site's own.
@@ -111,7 +111,9 @@ again, it finds nothing to do. Moving a live site: `--install`, then the dump of
 the tables and the administrators that are there stay).
 
 The tables of a feature (`beans:` in its `feature.php` - the shop: orders, clients' addresses, couriers ...) are
-created only when the site enables it; enabling it later in the manifest and `--update --write` creates them.
+created only when the site enables it; enabling it later in the manifest and `--update --write` creates them. A table that
+lacks columns its bean's create string has gets them on the first request (`ALTER TABLE ... ADD COLUMN` - columns are
+only added), so a new version of a layer that adds a column needs no upgrade step.
 
 **An existing site** - the SparkBox part again (the `.htaccess` block, the front controller, `config/routes.php`
 from the module links, the links): `php tools/deploy.php --update --folder=<site root>` is a dry run, `--write`
@@ -129,7 +131,7 @@ database is enabled). They are loaded in this order:
 | `routes.php` | the modules of the site by address folder: `Module::AddRoute("admin")` (`dist/routes.php.dist`) |
 | `settings.php` | `Spark::Set(Config::...)` values — site title, paths, caches, image scaler, mailer |
 | `dbconfig.php` | `DBManager::Add(DBConfig)` connections (`dist/dbconfig.php.dist`) — keep out of git |
-| `include.php` | extra include paths (e.g. sparkstore `lib`), the features of the site |
+| `include.php` | extra include paths (e.g. sparkstore `lib`), the features and plugins of the site |
 | `store.php` | a store site: `StoreConfig` (the orders e-mail, the currency) |
 | `mailer.php` | the SMTP server and password of PHPMailer - keep out of git |
 | `manifest.php` | the description of the site (above), with `seed/` |
@@ -316,6 +318,8 @@ The admin module (`SparkAdminPage`) is the same for every site. A layer, a featu
     `ChangePositionResponder`).
 - **Editors.** Ctrl+S / Cmd+S saves (`SubmitShortcutScript`). The back arrow returns to the page the editor was
   opened from (`Navigation`, by path).
+- **Plugins.** Settings > Plugins lists the plugins of the site (sparkplugins) with their version and a Settings button
+  that opens the plugin's own settings ([docs/module-engine.md](docs/module-engine.md#plugins)).
 - **Help and tooltips.** The ? of a page shows `templates/modules/<module>/help/<language>/<path>.html` (a path
   without its own takes the one above it). Every icon action has a translated tooltip and `aria-label`.
 - **Content > Menus.** The menu items of the site. Besides links, an item can be drawn from the content

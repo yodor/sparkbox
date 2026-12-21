@@ -33,6 +33,7 @@ The rules in one line each:
   images/                                 the logo, the favicon, the site's own images
   tests/                                  the site's tests (*.test.php)
   sparkfront, storefront                  links to the layers' public files (made by the deploy tool)
+  plugins/<id>                            links to the public files of its plugins (made by the deploy tool)
 ```
 
 **`config/`** - loaded in this order:
@@ -42,11 +43,12 @@ The rules in one line each:
 | `boot.php` | before anything: `DEBUG_LEVEL`, the crawler rate limit | yes |
 | `routes.php` | the modules by address folder: `Module::AddRoute("projects")` | yes |
 | `settings.php` | `Spark::Set(Config::...)`: title, locale, theme, mailer, image sizes | yes |
-| `include.php` | a store: `sparkstore.php` and `Features::Enable(...)` | yes |
+| `include.php` | a store: `sparkstore.php` and `Features::Enable(...)`; the plugins: `Plugins::Enable(...)` | yes |
 | `store.php` | a store: `StoreConfig` - the orders e-mail, the currency | yes |
 | `manifest.php` | the description of the site (the deploy tool's) and `seed/` | yes |
 | `dbconfig.php` | the database connection | **no** |
 | `mailer.php` | the SMTP account (PHPMailer) | **no** |
+| `plugins/<id>/` | the files a plugin keeps out of its settings (the UniCredit certificate and key) | **no** |
 
 The lines a manifest describes stand in a marked block (`//manifest: begin` ... `//manifest: end`). The deploy tool
 writes them, so change the manifest and run `deploy.php --update --write`. The other lines of a file are the site's own.
@@ -171,8 +173,8 @@ lists every text without a translation.
 
 ## Tests and checks
 
-- `php sparkbox/tests/check_includes.php <site root> [sparkstore/lib]` - every class a file uses is included. Run it
-  after every change.
+- `php sparkbox/tests/check_includes.php <site root> [sparkstore/lib] [sparkplugins]` - every class a file uses is
+  included (the site's and, when it enables some, the plugins'). Run it after every change.
 - The site's tests: `tests/*.test.php`, run with `php sparkbox/tests/run.php --dir=<site root>/tests` and the
   settings in the environment (`SPARK_SITE_DSN`, `SPARK_ADMIN_EMAIL` / `SPARK_ADMIN_PASSWORD`; see
   `tests/README.md`).
@@ -189,7 +191,8 @@ lists every text without a translation.
    - the theme tokens and the logo;
    - a core site: its page class;
    - a store: the `StoreFrame` setup.
-3. The catalog parts it does not use (a store), and its features (shop, fast order).
+3. The catalog parts it does not use (a store), its features (shop, fast order) and plugins (the credit buttons -
+   sparkplugins next to sparkbox; their settings in Settings > Plugins).
 4. Its own modules and admin pages; the texts and the help.
 5. `check_includes`, `lang.php`, its tests; the robots.txt sitemap line; Settings > SEO; Settings > Mails (a test send).
 6. The DNS, the SSL and the CDN in the hosting panel. Its repository holds the code and the manifest, never the secrets.

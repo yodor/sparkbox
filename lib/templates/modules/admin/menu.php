@@ -26,6 +26,9 @@ $settings->append(new MenuItem("Marketing", "marketing"));
 $settings->append(new MenuItem("Mails", "mails"));
 //the languages of the site (the content translations) - the texts of the code come from the language packs
 $settings->append(new MenuItem("Languages", "languages"));
+//the plugins the site enabled (Plugins::Enable in config/include.php) and their settings
+include_once("features/Plugins.php");
+if (count(Plugins::All()) > 0) $settings->append(new MenuItem("Plugins", "plugins"));
 
 include_once("pages/SparkAdminPage.php");
 
