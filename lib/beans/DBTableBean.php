@@ -346,8 +346,9 @@ abstract class DBTableBean implements IDBDriverAccess, ISerializable, IUnseriali
      */
     public function count(): int
     {
+        //no limit - a LIMIT 0 stayed in the inner query of the count and counted nothing
         $qry = $this->query($this->prkey);
-        $qry->stmt->limit(0);
+        $qry->stmt->limitClear();
         return $qry->count();
     }
 

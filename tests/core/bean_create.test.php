@@ -1,4 +1,5 @@
 <?php
+include_once("sql/RawSQLSelect.php");
 /**
  * DBTableBean creates its missing table from the create string - also when the table references a table that
  * does not exist yet (beans created in any order on a fresh install); the foreign key works once both exist.
@@ -93,4 +94,33 @@ test("the columns a later create string brings are added to an existing table - 
     $id = $bean->insert(array("name" => "b", "working_hours" => "9-18", "footer" => 1));
     assertSame("9-18", $bean->getValue($id, "working_hours"));
     $pdo->exec("DROP TABLE test_grow");
+});
+
+class TestCountBean extends DBTableBean
+{
+    protected string $createString = "CREATE TABLE `test_count` (
+  `cID` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `name` varchar(255) NOT NULL DEFAULT '',
+  PRIMARY KEY (`cID`)
+) ENGINE=InnoDB";
+
+    public function __construct()
+    {
+        parent::__construct("test_count");
+    }
+}
+
+test("DBTableBean::count(): the rows of the table (it answered 0 - a LIMIT 0 in its count query)", function () {
+    $bean = new TestCountBean();
+    $first = $bean->insert(array("name" => "one"));
+    $second = $bean->insert(array("name" => "two"));
+    try {
+        assertTrue($bean->count() >= 2, "the rows: " . $bean->count());
+        $before = $bean->count();
+        $bean->delete($second);
+        assertSame($before - 1, $bean->count(), "one row less");
+    }
+    finally {
+        DBManager::Driver()->query(new RawSQLSelect("DROP TABLE IF EXISTS test_count"))->free();
+    }
 });
