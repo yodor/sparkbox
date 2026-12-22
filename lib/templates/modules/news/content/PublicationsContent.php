@@ -14,7 +14,8 @@ include_once("pages/SparkPage.php");
  *  - home: the newest, paginated - the old ?<key>= / ?year=&month= addresses → 301 to their own address
  *  - view (?<key>=): one item - its own address <folder><id>/<slug>/, Article linked data
  *  - archive (?year=&month=): the items of a month - <folder>archive/<year>/<month>/
- * Markup: aside.column (latest, archive), main.column (the items) - styled by the layer or the site.
+ * Markup: div.PublicationsPage > aside.column (latest, archive), div.column.items (the items) - the items beside the
+ * aside, the aside under the items when the width runs out (Publications.css). The page frame holds the page's <main>.
  */
 class PublicationsContent extends TemplateBeanContent
 {
@@ -81,6 +82,7 @@ class PublicationsContent extends TemplateBeanContent
         $this->publications->processInput();
 
         $this->cmp = new Container(false);
+        $this->cmp->setComponentClass("PublicationsPage");
 
         $aside = new Container(false);
         $aside->setTagName("aside");
@@ -90,8 +92,7 @@ class PublicationsContent extends TemplateBeanContent
         $this->cmp->items()->append($aside);
 
         $main = new Container(false);
-        $main->setTagName("main");
-        $main->setComponentClass("column");
+        $main->setComponentClass("column items");
         $main->items()->append($this->publications->getMain());
         $this->cmp->items()->append($main);
     }

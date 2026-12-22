@@ -361,4 +361,8 @@ return array(
     'Footer menu' => 'Меню във футъра',
     'Footer Menu' => 'Меню във футъра',
     'Footer Menu Item' => 'Елемент от менюто във футъра',
+    'Contacts' => 'Контакти',
+    'Send an enquiry' => 'Изпрати запитване',
+    'Contacts page' => 'Страница за контакти',
+    'Its text is shown on the contacts page, above the enquiry button' => 'Текстът ѝ се показва на страницата за контакти, над бутона за запитване',
 );

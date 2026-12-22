@@ -73,6 +73,8 @@ class DatedHeadingItem extends Action implements IDataResultConsumer
 
         $this->thumbnail->setData($data);
         $this->thumbnail->setDataID($this->dataID);
+        //'has_photo' of the query (Publications) - without it the thumbnail is shown
+        $this->thumbnail->setRenderEnabled((bool)($data["has_photo"] ?? true));
 
     }
 

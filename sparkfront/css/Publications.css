@@ -1,5 +1,46 @@
 @layer core {
 
+/* the page of PublicationsContent: the items, the aside (latest, archive) beside them - under them when the width
+   runs out (no breakpoint: the items wrap the aside below below about 44rem) */
+.PublicationsPage {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2rem;
+    align-items: flex-start;
+}
+
+.PublicationsPage > .column.items {
+    order: -1;
+    flex: 999 1 28rem;
+    min-width: 0;
+}
+
+.PublicationsPage > aside.column {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+
+/* the list of the items (not the latest): one column the width of its place - the ItemView sizes to its content
+   otherwise and a wide picture of a text would widen the page */
+.Publications:not(.latest) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+}
+
+.Publications:not(.latest) > .viewport {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    min-width: 0;
+}
+
+.Publications:not(.latest) .DatedItem,
+.Publications:not(.latest) .DatedItem > * {
+    min-width: 0;
+    max-width: 100%;
+}
+
 /*latest news*/
 
 .Publications.latest {
@@ -131,9 +172,24 @@
     width:100%;
 }
 
+/* the text of an item - written in the admin editor (or carried over from an old site): its pictures, videos and
+   frames fit the column whatever width they were given, long words and links wrap */
 .DatedItem .content {
-    font-style: italic;
-    padding-right:1em;
+    overflow-wrap: break-word;
+}
+
+.DatedItem .content :is(img, video, iframe, embed, object) {
+    max-width: 100%;
+}
+
+.DatedItem .content :is(img, video) {
+    height: auto;
+}
+
+.DatedItem .content table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
 }
 
 }

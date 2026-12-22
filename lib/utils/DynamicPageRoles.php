@@ -20,11 +20,17 @@ final class DynamicPageRoles
     const string TERMS = "terms";
 
     /**
+     * The text of the contacts page (ContactPageContent - a core site's /contacts/)
+     */
+    const string CONTACTS = "contacts";
+
+    /**
      * id => array(title, description) - the texts in English, translated where they are shown (tr)
      * @var array<string, array{0: string, 1: string}>
      */
     protected static array $roles = array(
         DynamicPageRoles::TERMS => array("Terms and conditions", "Linked from the cookies notice, the registration and the checkout"),
+        DynamicPageRoles::CONTACTS => array("Contacts page", "Its text is shown on the contacts page, above the enquiry button"),
     );
 
     private function __construct()

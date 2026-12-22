@@ -36,7 +36,7 @@ test("news: home lists the newest with links to the items and the archive months
         $id = $ids["April One $tag"];
         assertTrue(str_contains($body, "href='/news/$id/april-one-$tag/'"), "item link (latest / title)");
         assertTrue(str_contains($body, "href='/news/archive/2026/3/'") && str_contains($body, "href='/news/archive/2026/4/'"), "archive month links");
-        assertTrue(str_contains($body, "<aside class='column'>") && str_contains($body, "<main class='column'>"), "aside and main columns");
+        assertTrue(str_contains($body, "<aside class='column'>") && str_contains($body, "<div class='column items'>"), "aside and items columns");
     }
     finally {
         $pdo->exec("DELETE FROM news_items WHERE item_title LIKE '%$tag'");

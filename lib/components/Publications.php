@@ -68,6 +68,7 @@ class Publications
         $queryLatest = $this->bean->queryDefault(...$rendererShort->collectDataKeys());
         //do not paginate
         $queryLatest->stmt->limit($this->latestLimit);
+        $this->photoFlag($queryLatest);
         $this->latest->setIterator($queryLatest);
 
         $this->archive = new DatedArchive($this->bean, $archiveURL ?? $this->url);
@@ -92,8 +93,21 @@ class Publications
             $this->view->getFooter()->setRenderEnabled(true);
         }
 
+        $this->photoFlag($query);
         $this->view->setIterator($query);
 
+    }
+
+    /**
+     * The value 'has_photo' of the rows - an item without a photo shows no thumbnail (DatedItem, DatedHeadingItem);
+     * not with a bean without the column 'photo'
+     * @param SelectQuery $query
+     * @return void
+     */
+    protected function photoFlag(SelectQuery $query) : void
+    {
+        if (!$this->bean->haveColumn("photo")) return;
+        $query->stmt->alias("COALESCE(OCTET_LENGTH(photo), 0) > 0", "has_photo");
     }
 
     public function getLatest() : ItemView
